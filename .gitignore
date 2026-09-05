@@ -1,0 +1,19 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.tfvars
+!*.tfvars.example
+
+# Terraform local state and providers
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Editor and operating system files
+.DS_Store
+.idea/
+.vscode/
