@@ -1,13 +1,26 @@
-# infra_qt_data
+# QT data platform infrastructure
 
-Infrastructure configuration and operational notes for `qt_data`.
+This repository owns environment configuration, local-platform orchestration,
+Terraform, GitOps, release contracts, and operational runbooks. Pipeline code
+belongs in `poc_qt_spark`.
 
-## Start here
+Read [the platform contract](docs/platform-contract.md) before adding an
+environment or workload.
 
-1. Add the infrastructure tool configuration you use (for example Terraform, Ansible, or Kubernetes manifests).
-2. Keep credentials and generated state out of Git.
-3. Document deployment and rollback commands here as they are introduced.
+## Validate
 
-## Repository layout
+```sh
+make validate
+```
 
-Create directories only when they are needed, such as `terraform/`, `ansible/`, or `kubernetes/`.
+Copy `local/.env.example` to `local/.env` and fill it locally when a command
+requires secrets. Never commit that file or generated cluster state.
+
+## Local foundation
+
+```sh
+make up      # starts LocalStack, PostgreSQL, and the qt-data k3d cluster
+make health
+make down    # preserves cluster and database state
+make reset   # asks for an explicit destructive confirmation
+```

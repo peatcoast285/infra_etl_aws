@@ -1,0 +1,11 @@
+# Architecture decision records
+
+One file records one durable decision: its context, chosen direction, and why.
+Use the next sequential number: `0002-short-decision-name.md`.
+
+Start from [`template.md`](template.md). Update an ADR's status when the
+decision is superseded; do not rewrite its original rationale.
+
+## Decisions
+
+- [0001 — Separate pipeline and infrastructure ownership](0001-separate-pipeline-and-infrastructure-ownership.md)
