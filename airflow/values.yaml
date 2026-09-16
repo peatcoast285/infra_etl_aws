@@ -1,0 +1,87 @@
+defaultAirflowRepository: qt-data-airflow
+defaultAirflowTag: "3.3.1"
+airflowVersion: "3.3.1"
+executor: KubernetesExecutor
+
+images:
+  airflow:
+    repository: qt-data-airflow
+    tag: "3.3.1"
+    pullPolicy: IfNotPresent
+
+postgresql:
+  enabled: false
+redis:
+  enabled: false
+triggerer:
+  enabled: false
+webserver:
+  enabled: false
+statsd:
+  enabled: false
+
+data:
+  metadataSecretName: airflow-metadata
+
+config:
+  logging:
+    remote_logging: "True"
+    remote_base_log_folder: s3://airflow-lab/airflow-logs
+    remote_log_conn_id: aws_logs
+
+extraEnvFrom: |
+  - secretRef:
+      name: airflow-runtime
+
+dags:
+  mountPath: /opt/airflow/dags
+  gitSync:
+    enabled: false
+
+volumes:
+  - name: dags
+    emptyDir: {}
+  - name: orders-source
+    configMap:
+      name: airflow-dags-orders-to-iceberg
+  - name: retail-source
+    configMap:
+      name: airflow-dags-retail-iceberg-etl
+volumeMounts:
+  - name: dags
+    mountPath: /opt/airflow/dags
+    readOnly: true
+
+apiServer:
+  extraInitContainers: &copy_dags
+    - name: copy-dags
+      image: qt-data-airflow:3.3.1
+      command: [bash, -c]
+      args:
+        - mkdir -p /opt/airflow/dags/lab/orders_to_iceberg /opt/airflow/dags/lab/retail_iceberg_etl && cp /dag-source/orders/config.py /dag-source/orders/orders_to_iceberg.py /opt/airflow/dags/lab/orders_to_iceberg && cp /dag-source/retail/config.py /dag-source/retail/retail_iceberg_etl.py /opt/airflow/dags/lab/retail_iceberg_etl
+      volumeMounts:
+        - name: dags
+          mountPath: /opt/airflow/dags
+        - name: orders-source
+          mountPath: /dag-source/orders
+          readOnly: true
+        - name: retail-source
+          mountPath: /dag-source/retail
+          readOnly: true
+
+scheduler:
+  extraInitContainers: *copy_dags
+
+dagProcessor:
+  extraInitContainers: *copy_dags
+
+workers:
+  kubernetes:
+    extraInitContainers: *copy_dags
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi

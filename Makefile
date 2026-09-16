@@ -1,4 +1,4 @@
-.PHONY: validate up health down reset
+.PHONY: validate up health down reset airflow-up
 
 validate:
 	./scripts/validate.sh
@@ -14,3 +14,6 @@ down:
 
 reset:
 	./scripts/reset.sh
+
+airflow-up:
+	./scripts/deploy_airflow.sh

@@ -1,6 +1,8 @@
 services:
   localstack:
     image: localstack/localstack-pro:2026.3.0
+    ports:
+      - "4566:4566"
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?Set LOCALSTACK_AUTH_TOKEN in local/.env}
       SERVICES: s3,glue,secretsmanager,kms,sts,logs
