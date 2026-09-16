@@ -15,12 +15,13 @@ test "$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get secret -l argocd.a
 ! kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get application argocd >/dev/null 2>&1
 kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --execute 'SELECT 1' >/dev/null
 
-kubectl --context "$DATA_CONTEXT" -n trino annotate service trino gitops-drift-test=remove-me --overwrite
+kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"gitops-drift-test"}}}'
 for attempt in $(seq 1 90); do
-    annotation=$(kubectl --context "$DATA_CONTEXT" -n trino get service trino -o jsonpath='{.metadata.annotations.gitops-drift-test}')
-    test -z "$annotation" && { echo 'Argo self-healed the Trino service drift.'; exit 0; }
+    selector=$(kubectl --context "$DATA_CONTEXT" -n trino get service trino -o jsonpath='{.spec.selector.app}')
+    test "$selector" = trino && { echo 'Argo self-healed the Trino service drift.'; exit 0; }
     sleep 2
 done
 
+kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"trino"}}}' >/dev/null
 echo 'Argo did not self-heal the Trino service drift.' >&2
 exit 1
