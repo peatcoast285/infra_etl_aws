@@ -24,3 +24,17 @@ make health
 make down    # preserves cluster and database state
 make reset   # asks for an explicit destructive confirmation
 ```
+
+## Local full GitOps profile
+
+The full profile keeps Argo CD on a separate management cluster and lets it
+reconcile Airflow and Trino on `qt-data` from the committed `dev` branch:
+
+```sh
+make full-up
+make gitops-check
+```
+
+Argo CD itself is installed by Helm in `scripts/full-up.sh`; no Argo
+Application manages or removes that installation. This is local GitOps
+verification, not AWS runtime verification.

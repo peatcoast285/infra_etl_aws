@@ -64,6 +64,18 @@ services:
     volumes:
       - ./trino/etc:/etc/trino:ro
 
+  git-server:
+    image: alpine:3.21
+    profiles: [full]
+    command: [sh, -c, "apk add --no-cache git-daemon >/dev/null && exec git daemon --reuseaddr --base-path=/git --export-all --verbose"]
+    healthcheck:
+      test: [CMD, git, ls-remote, "git://localhost/infra_qt_data", refs/heads/dev]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    volumes:
+      - ..:/git/infra_qt_data:ro
+
 networks:
   default:
     name: qt-data

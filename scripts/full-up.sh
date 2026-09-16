@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+
+ARGO_CHART_VERSION=10.9.1
+DATA_CONTEXT=k3d-qt-data
+MANAGEMENT_CONTEXT=k3d-qt-management
+DATA_SERVER=https://k3d-qt-data-server-0:6443
+
+test -f local/.env || { echo 'Create local/.env from local/.env.example first.' >&2; exit 1; }
+set -a
+. local/.env
+set +a
+
+./scripts/up.sh
+TRINO_ENDPOINT=http://trino.trino.svc.cluster.local:8080 ./scripts/deploy_airflow.sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml --profile full up -d --wait git-server
+
+kubectl --context "$DATA_CONTEXT" create namespace trino --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+kubectl --context "$DATA_CONTEXT" -n trino create secret generic trino-runtime \
+    --from-literal=POSTGRES_USER="$POSTGRES_USER" \
+    --from-literal=POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+    --from-literal=POSTGRES_DB="$POSTGRES_DB" \
+    --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+
+if k3d cluster list --no-headers | awk '{print $1}' | grep -qx qt-management; then
+    k3d cluster start qt-management
+else
+    k3d cluster create qt-management --servers 1 --network qt-data --wait
+fi
+k3d kubeconfig merge qt-management --kubeconfig-merge-default
+
+helm upgrade --install argocd argo-cd \
+    --repo https://argoproj.github.io/argo-helm \
+    --version "$ARGO_CHART_VERSION" \
+    --kube-context "$MANAGEMENT_CONTEXT" \
+    --namespace argocd \
+    --create-namespace \
+    --values gitops/local/argocd-values.yaml \
+    --wait --timeout 10m
+
+kubectl --context "$DATA_CONTEXT" -n kube-system create serviceaccount argocd-manager --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+kubectl --context "$DATA_CONTEXT" create clusterrolebinding argocd-manager \
+    --clusterrole=cluster-admin \
+    --serviceaccount=kube-system:argocd-manager \
+    --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+TOKEN=$(kubectl --context "$DATA_CONTEXT" -n kube-system create token argocd-manager --duration=8760h)
+CLUSTER_CONFIG=$(TOKEN="$TOKEN" python3 -c 'import json, os; print(json.dumps({"bearerToken": os.environ["TOKEN"], "tlsClientConfig": {"insecure": True}}))')
+kubectl --context "$MANAGEMENT_CONTEXT" -n argocd create secret generic qt-data-cluster \
+    --from-literal=name=qt-data \
+    --from-literal=server="$DATA_SERVER" \
+    --from-literal=config="$CLUSTER_CONFIG" \
+    --dry-run=client -o yaml | kubectl --context "$MANAGEMENT_CONTEXT" apply -f -
+kubectl --context "$MANAGEMENT_CONTEXT" -n argocd label secret qt-data-cluster argocd.argoproj.io/secret-type=cluster --overwrite
+
+kubectl --context "$MANAGEMENT_CONTEXT" apply -f gitops/dev/bootstrap/projects.yaml
+kubectl --context "$MANAGEMENT_CONTEXT" apply -f gitops/dev/bootstrap/applications.yaml
+./scripts/verify_gitops.sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml stop trino

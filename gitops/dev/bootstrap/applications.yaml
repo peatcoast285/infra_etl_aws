@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: airflow
+  namespace: argocd
+spec:
+  project: airflow
+  sources:
+    - repoURL: https://airflow.apache.org
+      chart: airflow
+      targetRevision: 1.22.0
+      helm:
+        releaseName: airflow
+        valueFiles:
+          - $values/airflow/values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: airflow
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trino
+  namespace: argocd
+spec:
+  project: trino
+  source:
+    repoURL: git://git-server/infra_qt_data
+    targetRevision: dev
+    path: gitops/dev/trino
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: trino
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

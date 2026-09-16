@@ -44,7 +44,11 @@ prod.
 | Glue | 5.1, Spark 3.5.6, Python 3.11, Java 17, Iceberg 1.10.0 | pinned |
 | Terraform | 1.16.1 | pinned |
 | AWS provider | `~> 6.62` | pinned constraint |
-| Helm, k3d, charts, modules | select after rendering and local validation; record exact version and test date | pending |
+| Helm | 3.22.0 | local verified 2026-09-16 |
+| k3d / k3s | 5.9.0 / 1.35.5-k3s1 | local verified 2026-09-16 |
+| Argo CD chart / app | 10.9.1 / 3.5.3 | local verified 2026-09-16 |
+| Airflow chart | 1.22.0 | local verified 2026-09-16 |
+| Terraform modules | select after rendering and local validation | pending |
 
 ## Local inputs
 
