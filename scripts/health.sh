@@ -7,6 +7,8 @@ docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml e
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal kms list-keys >/dev/null
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal sts get-caller-identity >/dev/null
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs describe-log-groups >/dev/null
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(DISTINCT namespace) FROM iceberg_namespace_properties WHERE catalog_name = '\''qt_data'\'' AND namespace IN ('\''gold'\'', '\''silver'\'')"' | grep -qx 2
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T trino trino --execute 'SELECT 1' >/dev/null
 kubectl --context k3d-qt-data get nodes >/dev/null
 kubectl --context k3d-qt-data delete pod postgres-network-check --ignore-not-found >/dev/null
 kubectl --context k3d-qt-data run postgres-network-check --rm -i --restart=Never --image=busybox:1.37.0 --command -- sh -c 'nc -z postgres 5432'

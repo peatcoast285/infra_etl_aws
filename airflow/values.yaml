@@ -47,9 +47,15 @@ volumes:
   - name: retail-source
     configMap:
       name: airflow-dags-retail-iceberg-etl
+  - name: source-a
+    configMap:
+      name: airflow-source-a
 volumeMounts:
   - name: dags
     mountPath: /opt/airflow/dags
+    readOnly: true
+  - name: source-a
+    mountPath: /opt/airflow/data/source_a
     readOnly: true
 
 apiServer:
