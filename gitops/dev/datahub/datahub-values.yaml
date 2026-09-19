@@ -40,6 +40,13 @@ datahub-frontend:
       cpu: 500m
       memory: 1Gi
 datahubSystemUpdate:
+  extraEnvs:
+    - name: DATAHUB_MESSAGING_TRANSPORT
+      value: pgqueue
+    - name: DATAHUB_PGQUEUE_ENABLED
+      value: "true"
+    - name: SKIP_KAFKA_CHECK
+      value: "true"
   sql:
     setup:
       createDatabase: false
