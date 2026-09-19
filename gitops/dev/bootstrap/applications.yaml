@@ -42,3 +42,80 @@ spec:
     automated:
       prune: true
       selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datahub-prerequisites
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: datahub
+  sources:
+    - repoURL: https://helm.datahubproject.io
+      chart: datahub-prerequisites
+      targetRevision: 0.3.0
+      helm:
+        releaseName: datahub-prerequisites
+        valueFiles:
+          - $values/gitops/dev/datahub/prerequisites-values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: datahub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datahub
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: datahub
+  sources:
+    - repoURL: https://helm.datahubproject.io
+      chart: datahub
+      targetRevision: 1.1.4
+      helm:
+        releaseName: datahub
+        valueFiles:
+          - $values/gitops/dev/datahub/datahub-values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: datahub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datahub-ingestion
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: datahub
+  source:
+    repoURL: git://git-server/infra_qt_data
+    targetRevision: dev
+    path: gitops/dev/datahub-ingestion
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: datahub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

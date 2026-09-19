@@ -34,3 +34,16 @@ spec:
   destinations:
     - namespace: trino
       server: https://k3d-qt-data-server-0:6443
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: datahub
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_qt_data
+    - https://helm.datahubproject.io
+  destinations:
+    - namespace: datahub
+      server: https://k3d-qt-data-server-0:6443

@@ -9,3 +9,4 @@ decision is superseded; do not rewrite its original rationale.
 ## Decisions
 
 - [0001 — Separate pipeline and infrastructure ownership](0001-separate-pipeline-and-infrastructure-ownership.md)
+- [0002 — Separate local data and management clusters](0002-separate-local-data-and-management-clusters.md)

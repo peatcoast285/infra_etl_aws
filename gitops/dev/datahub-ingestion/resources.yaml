@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: datahub-trino-recipe
+  namespace: datahub
+data:
+  recipe.yaml: |
+    source:
+      type: trino
+      config:
+        host_port: trino.trino.svc.cluster.local:8080
+        database: iceberg
+        username: datahub
+        env: DEV
+    sink:
+      type: datahub-rest
+      config:
+        server: http://datahub-datahub-gms.datahub.svc.cluster.local:8080
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: datahub-trino-ingest
+  namespace: datahub
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: ingest
+          image: acryldata/datahub-ingestion:v1.7.0.1
+          args: [ingest, -c, /etc/datahub/recipe.yaml]
+          volumeMounts:
+            - name: recipe
+              mountPath: /etc/datahub
+              readOnly: true
+      volumes:
+        - name: recipe
+          configMap:
+            name: datahub-trino-recipe

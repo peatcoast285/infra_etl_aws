@@ -1,0 +1,79 @@
+acryl-datahub-actions:
+  enabled: false
+datahub-ingestion-cron:
+  enabled: false
+datahub-gms:
+  replicaCount: 1
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  extraEnvs:
+    - name: DATAHUB_MESSAGING_TRANSPORT
+      value: pgqueue
+    - name: DATAHUB_PGQUEUE_ENABLED
+      value: "true"
+    - name: DATAHUB_PGQUEUE_MAINTENANCE_CRON_ENABLED
+      value: "true"
+    - name: DATAHUB_PGQUEUE_RETENTION_MAX_AGE_SECONDS
+      value: "604800"
+    - name: SKIP_KAFKA_CHECK
+      value: "true"
+    - name: DATAHUB_OPENLINEAGE_ENV
+      value: DEV
+    - name: DATAHUB_OPENLINEAGE_ORCHESTRATOR
+      value: airflow
+datahub-frontend:
+  replicaCount: 1
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+datahubSystemUpdate:
+  sql:
+    setup:
+      createDatabase: false
+      createTables: true
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+global:
+  datahub_analytics_enabled: false
+  datahub_standalone_consumers_enabled: false
+  graph_service_impl: elasticsearch
+  elasticsearch:
+    host: opensearch-cluster-master
+    port: "9200"
+    implementation: opensearch
+    useSSL: "false"
+  sql:
+    datasource:
+      host: postgres:5432
+      hostForpostgresqlClient: postgres
+      port: "5432"
+      url: jdbc:postgresql://postgres:5432/platform
+      driver: org.postgresql.Driver
+      database: platform
+      username: platform
+      password:
+        secretRef: datahub-postgres
+        secretKey: password
+  datahub:
+    managed_ingestion:
+      enabled: false
+    metadata_service_authentication:
+      enabled: false

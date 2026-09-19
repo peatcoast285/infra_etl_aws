@@ -26,7 +26,10 @@ EKS and external PostgreSQL instead of RDS; it is not AWS-runtime verification.
 
 The local core profile is LocalStack Pro, PostgreSQL, one data k3d cluster,
 Airflow, and Trino. The full profile adds a management cluster, DataHub,
-OpenSearch, observability, and Argo CD.
+OpenSearch, observability, and Argo CD. DataHub and OpenSearch are
+Argo-managed in the local data cluster; DataHub uses PostgreSQL `pgqueue` with
+seven-day retention, while a one-shot Kubernetes Job ingests Trino metadata.
+Managed ingestion scheduling, DataHub actions, and CDC remain disabled.
 
 ## Release contract
 

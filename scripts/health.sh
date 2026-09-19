@@ -15,4 +15,6 @@ else
 fi
 kubectl --context k3d-qt-data get nodes >/dev/null
 kubectl --context k3d-qt-data delete pod postgres-network-check --ignore-not-found >/dev/null
-kubectl --context k3d-qt-data run postgres-network-check --rm -i --restart=Never --image=busybox:1.37.0 --command -- sh -c 'nc -z postgres 5432'
+kubectl --context k3d-qt-data run postgres-network-check --restart=Never --image=busybox:1.37.0 --command -- sh -c 'nc -z postgres 5432' >/dev/null
+kubectl --context k3d-qt-data wait --for=jsonpath='{.status.phase}'=Succeeded pod/postgres-network-check --timeout=30s >/dev/null
+kubectl --context k3d-qt-data delete pod postgres-network-check --ignore-not-found >/dev/null
