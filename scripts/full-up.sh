@@ -23,8 +23,8 @@ kubectl --context "$DATA_CONTEXT" -n trino create secret generic trino-runtime \
     --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" create namespace datahub --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-postgres \
-    --from-literal=username="$POSTGRES_USER" \
-    --from-literal=password="$POSTGRES_PASSWORD" \
+    --from-literal=username=datahub \
+    --from-literal=password=datahub \
     --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 
 if k3d cluster list --no-headers | awk '{print $1}' | grep -qx qt-management; then

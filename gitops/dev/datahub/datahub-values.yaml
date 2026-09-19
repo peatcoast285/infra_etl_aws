@@ -65,10 +65,10 @@ global:
       host: postgres:5432
       hostForpostgresqlClient: postgres
       port: "5432"
-      url: jdbc:postgresql://postgres:5432/platform
+      url: jdbc:postgresql://postgres:5432/datahub
       driver: org.postgresql.Driver
-      database: platform
-      username: platform
+      database: datahub
+      username: datahub
       password:
         secretRef: datahub-postgres
         secretKey: password

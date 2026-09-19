@@ -30,6 +30,9 @@ OpenSearch, observability, and Argo CD. DataHub and OpenSearch are
 Argo-managed in the local data cluster; DataHub uses PostgreSQL `pgqueue` with
 seven-day retention, while a one-shot Kubernetes Job ingests Trino metadata.
 Managed ingestion scheduling, DataHub actions, and CDC remain disabled.
+The local profile gives DataHub its own disposable `datahub` PostgreSQL
+database and role; Airflow and the Iceberg catalog remain in the configured
+platform database.
 
 ## Release contract
 
