@@ -47,6 +47,13 @@ datahubSystemUpdate:
       value: "true"
     - name: SKIP_KAFKA_CHECK
       value: "true"
+    - name: DATAHUB_SYSTEM_CLIENT_ID
+      value: __datahub_system
+    - name: DATAHUB_SYSTEM_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: datahub-auth-secrets
+          key: system_client_secret
   sql:
     setup:
       createDatabase: false
