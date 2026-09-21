@@ -31,3 +31,4 @@ grep -q 'retention-in-days 7' scripts/full-up.sh
 grep -q 'kind: CustomResourceDefinition' gitops/dev/bootstrap/projects.yaml
 grep -q 'namespace: kube-system' gitops/dev/bootstrap/projects.yaml
 grep -q 'docker exec k3d-qt-data-server-0 ctr' scripts/deploy_airflow.sh
+grep -q 'prometheus-operator-crds' gitops/dev/bootstrap/applications.yaml

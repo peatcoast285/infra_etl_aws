@@ -19,6 +19,8 @@ grafana:
       type: prometheus
       access: proxy
       url: http://k3d-qt-data-server-0:30090
+crds:
+  enabled: false
 prometheus:
   prometheusSpec:
     retention: 7d

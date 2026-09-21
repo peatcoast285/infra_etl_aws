@@ -1,5 +1,7 @@
 grafana:
   enabled: false
+crds:
+  enabled: false
 prometheus:
   service:
     type: NodePort
