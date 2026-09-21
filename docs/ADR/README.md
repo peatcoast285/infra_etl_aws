@@ -11,3 +11,4 @@ decision is superseded; do not rewrite its original rationale.
 - [0001 — Separate pipeline and infrastructure ownership](0001-separate-pipeline-and-infrastructure-ownership.md)
 - [0002 — Separate local data and management clusters](0002-separate-local-data-and-management-clusters.md)
 - [0003 — Run local DataHub with PostgreSQL-backed queueing](0003-local-datahub-pgqueue-catalog.md)
+- [0004 — Run local observability in both clusters](0004-local-observability-topology.md)

@@ -1,0 +1,60 @@
+---
+status: accepted
+date: 2026-09-21
+deciders: [platform owner]
+related: [https://github.com/peatcoast285/poc_qt_spark/issues/9]
+---
+
+# 0004 — Run local observability in both clusters
+
+## Context and problem
+
+The local full profile needs cluster metrics and logs without representing a
+LocalStack result as AWS-runtime verification. Grafana must see both clusters,
+while the management cluster remains the control-plane home.
+
+## Decision
+
+Run one Prometheus and Fluent Bit release in each k3d cluster. Run Grafana and
+its Git-managed dashboard only in `qt-management`; expose the data-cluster
+Prometheus through a local k3d NodePort. Keep Alertmanager installed with its
+default no-op receiver.
+
+## Solution
+
+Argo manages the pinned Prometheus and Fluent Bit charts. The observability
+AppProject explicitly permits only the cluster-scoped CRD, webhook, and RBAC
+objects required by the Prometheus chart, plus its `monitoring` and
+`kube-system` scrape targets.
+
+## Implementation details
+
+`gitops/dev/monitoring/` holds the chart values, `gitops/dev/observability*/`
+holds the dashboard and PostgreSQL exporter, and `scripts/full-up.sh` creates
+the local log groups and exporter secret. Prometheus retains seven days in 30
+Gi volumes; Grafana has one replica and a 10 Gi volume. CloudWatch Logs groups
+use seven-day retention. Production, Terraform, remote notification channels,
+and AWS-runtime claims remain unchanged.
+
+## Alternatives considered
+
+One shared Prometheus would avoid a cross-cluster datasource but would not
+exercise cluster-local collection. A localhost Grafana datasource would work
+only from a developer machine and is not valid from the Grafana pod.
+
+## Consequences
+
+The local profile installs cluster-scoped Prometheus chart resources. Their
+allowlist is intentionally narrow and must be reviewed when the pinned chart
+changes.
+
+## Validation
+
+`make validate` renders the local manifests. `make full-up` followed by
+`make gitops-check` verifies Argo sync, service resources, and log-group
+retention; it remains local verification only.
+
+## Suggestions and enhancements
+
+Add a real Alertmanager receiver only after the notification destination and
+credentials are approved.

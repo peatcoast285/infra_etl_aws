@@ -44,4 +44,6 @@ Grafana runs only in `qt-management`, with datasources for each cluster;
 port-forward `service/observability-management-grafana` in its `monitoring`
 namespace to view the committed platform-health dashboard. Logs go to the
 local LocalStack CloudWatch Logs emulator. Alertmanager retains its default
-no-op receiver until a notification channel is configured.
+no-op receiver until a notification channel is configured. See
+[ADR 0004](docs/ADR/0004-local-observability-topology.md) for the local
+topology and its intentionally limited Argo permissions.

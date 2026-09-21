@@ -16,7 +16,8 @@ test "$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get appproject default
 test "$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get appproject default -o jsonpath='{.spec.destinations}')" = '[]'
 ! kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get application argocd >/dev/null 2>&1
 kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --execute 'SELECT 1' >/dev/null
-kubectl --context "$DATA_CONTEXT" -n monitoring get prometheus observability-data-kube-prometheus-prometheus >/dev/null
+kubectl --context "$DATA_CONTEXT" -n monitoring get prometheus observability-data-kube-pr-prometheus >/dev/null
+kubectl --context "$DATA_CONTEXT" -n monitoring get alertmanager observability-data-kube-pr-alertmanager >/dev/null
 kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get deployment observability-management-grafana >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get daemonset fluent-bit-data >/dev/null
 kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get daemonset fluent-bit-management >/dev/null

@@ -28,3 +28,5 @@ grep -q 'storage: 30Gi' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'size: 10Gi' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'data-prometheus' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'retention-in-days 7' scripts/full-up.sh
+grep -q 'kind: CustomResourceDefinition' gitops/dev/bootstrap/projects.yaml
+grep -q 'namespace: kube-system' gitops/dev/bootstrap/projects.yaml
