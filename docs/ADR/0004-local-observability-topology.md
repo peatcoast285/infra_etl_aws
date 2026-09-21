@@ -25,7 +25,9 @@ default no-op receiver.
 Argo manages the pinned Prometheus and Fluent Bit charts. The observability
 AppProject explicitly permits only the cluster-scoped CRD, webhook, and RBAC
 objects required by the Prometheus chart, plus its `monitoring` and
-`kube-system` scrape targets.
+`kube-system` scrape targets. The Prometheus applications use server-side
+apply because their CRD schemas exceed Kubernetes's client-side annotation
+limit.
 
 ## Implementation details
 
