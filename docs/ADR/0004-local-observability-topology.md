@@ -35,8 +35,9 @@ schemas exceed Kubernetes's client-side annotation limit.
 holds the dashboard and PostgreSQL exporter, and `scripts/full-up.sh` creates
 the local log groups and exporter secret. Prometheus retains seven days in 30
 Gi volumes; Grafana has one replica and a 10 Gi volume. CloudWatch Logs groups
-use seven-day retention. Production, Terraform, remote notification channels,
-and AWS-runtime claims remain unchanged.
+use seven-day retention. Fluent Bit omits the optional machine-id host mount,
+which k3d does not provide as a file. Production, Terraform, remote
+notification channels, and AWS-runtime claims remain unchanged.
 
 ## Alternatives considered
 
