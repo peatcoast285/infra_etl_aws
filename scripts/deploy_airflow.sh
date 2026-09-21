@@ -22,7 +22,7 @@ docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml u
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml run --rm catalog-bootstrap
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml up -d --wait trino
 docker build -f "$PIPELINE_DIR/docker/Dockerfile" -t qt-data-airflow:3.3.1 "$PIPELINE_DIR"
-k3d image import qt-data-airflow:3.3.1 --cluster qt-data
+k3d image import qt-data-airflow:3.3.1 --cluster qt-data || docker exec k3d-qt-data-server-0 ctr -n k8s.io images ls -q | grep -qx docker.io/library/qt-data-airflow:3.3.1
 kubectl create namespace airflow --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n airflow create configmap airflow-dags-orders-to-iceberg --from-file="$PIPELINE_DIR/dags/lab/orders_to_iceberg" --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n airflow create configmap airflow-dags-retail-iceberg-etl --from-file="$PIPELINE_DIR/dags/lab/retail_iceberg_etl" --dry-run=client -o yaml | kubectl apply -f -
