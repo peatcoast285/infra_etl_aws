@@ -119,3 +119,145 @@ spec:
     automated:
       prune: true
       selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-data
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 91.4.1
+      helm:
+        releaseName: observability-data
+        valueFiles:
+          - $values/gitops/dev/monitoring/data-prometheus-values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-management
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 91.4.1
+      helm:
+        releaseName: observability-management
+        valueFiles:
+          - $values/gitops/dev/monitoring/management-prometheus-values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fluent-bit-data
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://fluent.github.io/helm-charts
+      chart: fluent-bit
+      targetRevision: 0.58.2
+      helm:
+        releaseName: fluent-bit-data
+        valueFiles:
+          - $values/gitops/dev/monitoring/data-fluent-bit-values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fluent-bit-management
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://fluent.github.io/helm-charts
+      chart: fluent-bit
+      targetRevision: 0.58.2
+      helm:
+        releaseName: fluent-bit-management
+        valueFiles:
+          - $values/gitops/dev/monitoring/management-fluent-bit-values.yaml
+    - repoURL: git://git-server/infra_qt_data
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-dashboards
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: git://git-server/infra_qt_data
+    targetRevision: dev
+    path: gitops/dev/observability
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-exporters
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: git://git-server/infra_qt_data
+    targetRevision: dev
+    path: gitops/dev/observability-data
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

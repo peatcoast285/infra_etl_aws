@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-health-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  platform-health.json: |
+    {"annotations":{"list":[]},"editable":false,"panels":[{"datasource":{"type":"prometheus","uid":"data-prometheus"},"fieldConfig":{"defaults":{"unit":"short"}},"gridPos":{"h":8,"w":6,"x":0,"y":0},"id":1,"targets":[{"expr":"sum(kube_pod_status_phase{namespace=\"airflow\",phase=\"Running\"})","refId":"A"}],"title":"Airflow running pods","type":"stat"},{"datasource":{"type":"prometheus","uid":"data-prometheus"},"fieldConfig":{"defaults":{"unit":"short"}},"gridPos":{"h":8,"w":6,"x":6,"y":0},"id":2,"targets":[{"expr":"sum(kube_pod_status_phase{namespace=\"trino\",phase=\"Running\"})","refId":"A"}],"title":"Trino running pods","type":"stat"},{"datasource":{"type":"prometheus","uid":"data-prometheus"},"fieldConfig":{"defaults":{"unit":"short"}},"gridPos":{"h":8,"w":6,"x":12,"y":0},"id":3,"targets":[{"expr":"sum(kube_pod_status_phase{namespace=\"datahub\",phase=\"Running\"})","refId":"A"}],"title":"DataHub running pods","type":"stat"},{"datasource":{"type":"prometheus","uid":"data-prometheus"},"fieldConfig":{"defaults":{"unit":"short"}},"gridPos":{"h":8,"w":6,"x":18,"y":0},"id":4,"targets":[{"expr":"pg_up","refId":"A"}],"title":"PostgreSQL reachable","type":"stat"},{"datasource":{"type":"prometheus","uid":"management-prometheus"},"fieldConfig":{"defaults":{"unit":"short"}},"gridPos":{"h":8,"w":24,"x":0,"y":8},"id":5,"targets":[{"expr":"sum(up{job=~\".*kubelet.*|.*node-exporter.*\"})","refId":"A"}],"title":"Management Kubernetes scrape targets","type":"stat"}],"schemaVersion":39,"title":"Platform health","uid":"platform-health"}

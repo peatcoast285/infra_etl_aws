@@ -14,8 +14,17 @@ test -f local/trino/etc/catalog/iceberg.properties
 grep -q 'iceberg.jdbc-catalog.schema-version=V1' local/trino/etc/catalog/iceberg.properties
 grep -q 'iceberg.security=READ_ONLY' local/trino/etc/catalog/iceberg.properties
 kubectl kustomize gitops/dev/trino >/dev/null
+kubectl kustomize gitops/dev/observability >/dev/null
+kubectl kustomize gitops/dev/observability-data >/dev/null
 grep -q 'targetRevision: 1.22.0' gitops/dev/bootstrap/applications.yaml
 grep -q 'selfHeal: true' gitops/dev/bootstrap/applications.yaml
 grep -q 'git://git-server/infra_qt_data' gitops/dev/bootstrap/projects.yaml
 ! grep -R -q 'name: argocd$' gitops/dev/bootstrap/applications.yaml
 grep -q '10.9.1' scripts/full-up.sh
+grep -q 'kube-prometheus-stack' gitops/dev/bootstrap/applications.yaml
+grep -q 'fluent-bit' gitops/dev/bootstrap/applications.yaml
+grep -q 'retention: 7d' gitops/dev/monitoring/data-prometheus-values.yaml
+grep -q 'storage: 30Gi' gitops/dev/monitoring/data-prometheus-values.yaml
+grep -q 'size: 10Gi' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'data-prometheus' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'retention-in-days 7' scripts/full-up.sh

@@ -4,7 +4,7 @@ set -eu
 MANAGEMENT_CONTEXT=k3d-qt-management
 DATA_CONTEXT=k3d-qt-data
 
-for application in airflow trino; do
+for application in airflow trino datahub-prerequisites datahub observability-data observability-management fluent-bit-data fluent-bit-management observability-dashboards observability-exporters; do
     kubectl --context "$MANAGEMENT_CONTEXT" -n argocd wait application/"$application" \
         --for=jsonpath='{.status.sync.status}'=Synced --timeout=10m
     kubectl --context "$MANAGEMENT_CONTEXT" -n argocd wait application/"$application" \
@@ -16,6 +16,14 @@ test "$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get appproject default
 test "$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get appproject default -o jsonpath='{.spec.destinations}')" = '[]'
 ! kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get application argocd >/dev/null 2>&1
 kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --execute 'SELECT 1' >/dev/null
+kubectl --context "$DATA_CONTEXT" -n monitoring get prometheus observability-data-kube-prometheus-prometheus >/dev/null
+kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get deployment observability-management-grafana >/dev/null
+kubectl --context "$DATA_CONTEXT" -n monitoring get daemonset fluent-bit-data >/dev/null
+kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get daemonset fluent-bit-management >/dev/null
+kubectl --context "$DATA_CONTEXT" -n monitoring get deployment postgres-exporter >/dev/null
+for log_group in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
+    docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs describe-log-groups --log-group-name-prefix "$log_group" --query "logGroups[?logGroupName=='$log_group'].retentionInDays | [0]" --output text | grep -qx 7
+done
 
 kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"gitops-drift-test"}}}'
 for attempt in $(seq 1 90); do

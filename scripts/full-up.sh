@@ -14,6 +14,10 @@ set +a
 ./scripts/up.sh
 TRINO_ENDPOINT=http://trino.trino.svc.cluster.local:8080 ./scripts/deploy_airflow.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml --profile full up -d --wait git-server
+for log_group in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
+    docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs create-log-group --log-group-name "$log_group" >/dev/null 2>&1 || true
+    docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs put-retention-policy --log-group-name "$log_group" --retention-in-days 7
+done
 
 kubectl --context "$DATA_CONTEXT" create namespace trino --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" -n trino create secret generic trino-runtime \
@@ -26,6 +30,10 @@ kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-postg
     --from-literal=username=datahub \
     --from-literal=password=datahub \
     --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+kubectl --context "$DATA_CONTEXT" create namespace monitoring --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+kubectl --context "$DATA_CONTEXT" -n monitoring create secret generic postgres-exporter \
+    --from-literal=data_source_name="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=disable" \
+    --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 
 if k3d cluster list --no-headers | awk '{print $1}' | grep -qx qt-management; then
     k3d cluster start qt-management
@@ -33,6 +41,7 @@ else
     k3d cluster create qt-management --servers 1 --network qt-data --wait
 fi
 k3d kubeconfig merge qt-management --kubeconfig-merge-default
+kubectl --context "$MANAGEMENT_CONTEXT" create namespace monitoring --dry-run=client -o yaml | kubectl --context "$MANAGEMENT_CONTEXT" apply -f -
 
 helm upgrade --install argocd argo-cd \
     --repo https://argoproj.github.io/argo-helm \

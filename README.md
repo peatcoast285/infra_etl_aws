@@ -38,3 +38,10 @@ make gitops-check
 Argo CD itself is installed by Helm in `scripts/full-up.sh`; no Argo
 Application manages or removes that installation. This is local GitOps
 verification, not AWS runtime verification.
+
+The full profile also installs Prometheus and Fluent Bit in both clusters.
+Grafana runs only in `qt-management`, with datasources for each cluster;
+port-forward `service/observability-management-grafana` in its `monitoring`
+namespace to view the committed platform-health dashboard. Logs go to the
+local LocalStack CloudWatch Logs emulator. Alertmanager retains its default
+no-op receiver until a notification channel is configured.

@@ -1,0 +1,27 @@
+clusterName: qt-data
+env:
+  - name: AWS_ACCESS_KEY_ID
+    value: test
+  - name: AWS_SECRET_ACCESS_KEY
+    value: test
+config:
+  outputs: |
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match kube.*
+        region us-east-1
+        endpoint localstack:4566
+        tls Off
+        log_group_name /qt-data/qt-data/workloads
+        log_stream_prefix fluent-bit-
+        auto_create_group true
+
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match host.*
+        region us-east-1
+        endpoint localstack:4566
+        tls Off
+        log_group_name /qt-data/qt-data/platform
+        log_stream_prefix fluent-bit-
+        auto_create_group true
