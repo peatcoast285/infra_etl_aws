@@ -23,7 +23,8 @@ config:
         Name cloudwatch_logs
         Match kube.*
         region us-east-1
-        endpoint localstack:4566
+        endpoint host.k3d.internal
+        port 4566
         tls Off
         log_group_name /qt-data/qt-data/workloads
         log_stream_prefix fluent-bit-
@@ -33,7 +34,8 @@ config:
         Name cloudwatch_logs
         Match host.*
         region us-east-1
-        endpoint localstack:4566
+        endpoint host.k3d.internal
+        port 4566
         tls Off
         log_group_name /qt-data/qt-data/platform
         log_stream_prefix fluent-bit-

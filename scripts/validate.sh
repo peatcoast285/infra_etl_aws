@@ -23,6 +23,10 @@ grep -q 'git://git-server/infra_qt_data' gitops/dev/bootstrap/projects.yaml
 grep -q '10.9.1' scripts/full-up.sh
 grep -q 'kube-prometheus-stack' gitops/dev/bootstrap/applications.yaml
 grep -q 'fluent-bit' gitops/dev/bootstrap/applications.yaml
+grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/data-fluent-bit-values.yaml
+grep -q 'port 4566' gitops/dev/monitoring/data-fluent-bit-values.yaml
+grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/management-fluent-bit-values.yaml
+grep -q 'port 4566' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'retention: 7d' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'memory: 512Mi' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'memory: 512Mi' gitops/dev/monitoring/management-prometheus-values.yaml
