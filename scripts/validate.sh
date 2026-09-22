@@ -25,8 +25,10 @@ grep -q 'kube-prometheus-stack' gitops/dev/bootstrap/applications.yaml
 grep -q 'fluent-bit' gitops/dev/bootstrap/applications.yaml
 grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/data-fluent-bit-values.yaml
+grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/management-fluent-bit-values.yaml
+grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'retention: 7d' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'memory: 512Mi' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'memory: 512Mi' gitops/dev/monitoring/management-prometheus-values.yaml
