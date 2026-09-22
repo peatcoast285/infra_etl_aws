@@ -35,6 +35,10 @@ make full-up
 make gitops-check
 ```
 
+The full profile needs Docker Desktop configured with at least 16 GiB memory;
+its three k3d nodes share that allocation. After changing it, run `make reset`
+and then `make full-up`.
+
 Argo CD itself is installed by Helm in `scripts/full-up.sh`; no Argo
 Application manages or removes that installation. This is local GitOps
 verification, not AWS runtime verification.

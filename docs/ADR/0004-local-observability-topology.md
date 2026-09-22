@@ -53,9 +53,12 @@ changes.
 
 ## Validation
 
-`make validate` renders the local manifests. `make full-up` followed by
-`make gitops-check` verifies Argo sync, service resources, and log-group
-retention; it remains local verification only.
+`make validate` renders the local manifests. Runtime validation requires at
+least 16 GiB allocated to Docker Desktop: the three k3d nodes share that host
+allocation, and lower capacity causes SystemOOM before Argo can reconcile.
+After that preflight, `make full-up` followed by `make gitops-check` verifies
+Argo sync, service resources, and log-group retention; it remains local
+verification only.
 
 ## Suggestions and enhancements
 
