@@ -18,7 +18,7 @@ test "$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get appproject default
 kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --execute 'SELECT 1' >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get prometheus observability-data-kube-pr-prometheus >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get alertmanager observability-data-kube-pr-alertmanager >/dev/null
-kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get deployment observability-management-grafana >/dev/null
+kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring rollout status statefulset/observability-management-grafana --timeout=5m >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get daemonset fluent-bit-data >/dev/null
 kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get daemonset fluent-bit-management >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get deployment postgres-exporter >/dev/null

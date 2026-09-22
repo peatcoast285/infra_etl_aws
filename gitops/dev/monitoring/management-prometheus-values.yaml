@@ -1,4 +1,8 @@
 grafana:
+  admin:
+    existingSecret: observability-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   replicas: 1
   persistence:
     enabled: true

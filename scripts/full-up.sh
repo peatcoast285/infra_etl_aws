@@ -42,6 +42,12 @@ else
 fi
 k3d kubeconfig merge qt-management --kubeconfig-merge-default
 kubectl --context "$MANAGEMENT_CONTEXT" create namespace monitoring --dry-run=client -o yaml | kubectl --context "$MANAGEMENT_CONTEXT" apply -f -
+if ! kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get secret observability-grafana-admin >/dev/null 2>&1; then
+    GRAFANA_PASSWORD=$(openssl rand -base64 32)
+    kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring create secret generic observability-grafana-admin \
+        --from-literal=admin-user=admin \
+        --from-literal=admin-password="$GRAFANA_PASSWORD"
+fi
 
 helm upgrade --install argocd argo-cd \
     --repo https://argoproj.github.io/argo-helm \

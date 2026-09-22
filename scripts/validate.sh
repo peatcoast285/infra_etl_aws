@@ -35,6 +35,9 @@ grep -q 'memory: 512Mi' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'storage: 30Gi' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'size: 10Gi' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'data-prometheus' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'type: sts' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'existingSecret: observability-grafana-admin' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'create secret generic observability-grafana-admin' scripts/full-up.sh
 grep -q 'retention-in-days 7' scripts/full-up.sh
 grep -q 'kind: CustomResourceDefinition' gitops/dev/bootstrap/projects.yaml
 grep -q 'namespace: kube-system' gitops/dev/bootstrap/projects.yaml
