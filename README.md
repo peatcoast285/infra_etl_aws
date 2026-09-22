@@ -52,14 +52,15 @@ topology and its intentionally limited Argo permissions.
 
 ## Local observability and metadata interfaces
 
-Start the full profile first, then keep each port-forward command running in
-its own terminal. All URLs below are local-only.
+Start the full profile first. Each `*-ui` target is a foreground
+port-forward, so run it in its own terminal and stop it with `Ctrl-C`. All
+URLs below are local-only. Trino is exposed directly at
+<http://localhost:8081>.
 
 ### Grafana
 
 ```sh
-kubectl --context k3d-qt-management -n monitoring port-forward \
-  service/observability-management-grafana 3000:80
+make grafana-ui
 ```
 
 Open <http://localhost:3000>, sign in as `admin`, then open the provisioned
@@ -79,10 +80,8 @@ Grafana provides `management-prometheus` and `data-prometheus` datasources.
 Use a separate port for each cluster when both UIs are needed:
 
 ```sh
-kubectl --context k3d-qt-management -n monitoring port-forward \
-  service/observability-management-k-prometheus 9090:9090
-kubectl --context k3d-qt-data -n monitoring port-forward \
-  service/observability-data-kube-pr-prometheus 9091:9090
+make prometheus-management-ui
+make prometheus-data-ui
 ```
 
 Open <http://localhost:9090> for management metrics or
@@ -95,8 +94,7 @@ Check that the frontend is ready, then port-forward it:
 
 ```sh
 kubectl --context k3d-qt-data -n datahub get deployment datahub-datahub-frontend
-kubectl --context k3d-qt-data -n datahub port-forward \
-  service/datahub-datahub-frontend 9002:9002
+make datahub-ui
 ```
 
 Open <http://localhost:9002>. If the deployment is not ready, follow the
@@ -111,7 +109,8 @@ Fluent Bit has no browser UI. Confirm both DaemonSets and inspect their logs:
 ```sh
 kubectl --context k3d-qt-data -n monitoring get daemonset fluent-bit-data
 kubectl --context k3d-qt-management -n monitoring get daemonset fluent-bit-management
-kubectl --context k3d-qt-data -n monitoring logs daemonset/fluent-bit-data --tail=100 -f
+make fluent-bit-data-logs
+make fluent-bit-management-logs
 ```
 
 It writes to four LocalStack CloudWatch groups: `qt-data` and
@@ -120,6 +119,14 @@ follow a stream through the LocalStack CLI:
 
 ```sh
 docker compose -f local/compose.yaml exec localstack awslocal logs describe-log-groups
-docker compose -f local/compose.yaml exec localstack awslocal logs tail \
-  /qt-data/qt-data/workloads --follow
+make cloudwatch-logs
+LOG_GROUP=/qt-data/qt-management/platform make cloudwatch-logs
 ```
+
+### Airflow
+
+```sh
+make airflow-ui
+```
+
+Open <http://localhost:8082>. This avoids Trino's direct local port at 8081.
