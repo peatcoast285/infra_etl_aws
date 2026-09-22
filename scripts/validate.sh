@@ -35,6 +35,7 @@ grep -q 'memory: 512Mi' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'storage: 30Gi' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'size: 10Gi' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'data-prometheus' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'http://observability-management-k-prometheus:9090' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'type: sts' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'existingSecret: observability-grafana-admin' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'create secret generic observability-grafana-admin' scripts/full-up.sh

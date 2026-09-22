@@ -16,7 +16,7 @@ grafana:
       uid: management-prometheus
       type: prometheus
       access: proxy
-      url: http://observability-management-kube-prometheus-prometheus:9090
+      url: http://observability-management-k-prometheus:9090
       isDefault: true
     - name: data-prometheus
       uid: data-prometheus
