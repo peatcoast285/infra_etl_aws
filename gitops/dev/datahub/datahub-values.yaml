@@ -6,6 +6,8 @@ datahub-gms:
   replicaCount: 1
   service:
     type: ClusterIP
+  livenessProbe:
+    initialDelaySeconds: 300
   resources:
     requests:
       cpu: 500m
