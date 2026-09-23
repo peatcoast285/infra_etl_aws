@@ -37,7 +37,7 @@ config:
         Name cloudwatch_logs
         Match kube.*
         region us-east-1
-        endpoint host.k3d.internal
+        endpoint localstack.
         port 4566
         tls Off
         log_group_name /qt-data/qt-management/workloads
@@ -48,7 +48,7 @@ config:
         Name cloudwatch_logs
         Match host.*
         region us-east-1
-        endpoint host.k3d.internal
+        endpoint localstack.
         port 4566
         tls Off
         log_group_name /qt-data/qt-management/platform
@@ -58,15 +58,15 @@ config:
     [OUTPUT]
         Name loki
         Match kube.*
-        host k3d-qt-management-server-0
-        port 30100
+        host loki.monitoring.svc.cluster.local
+        port 3100
         labels cluster=qt-management,namespace=$kubernetes['namespace_name'],pod=$kubernetes['pod_name'],container=$kubernetes['container_name']
         line_format json
 
     [OUTPUT]
         Name loki
         Match host.*
-        host k3d-qt-management-server-0
-        port 30100
+        host loki.monitoring.svc.cluster.local
+        port 3100
         labels cluster=qt-management,namespace=kube-system
         line_format json

@@ -28,11 +28,11 @@ grep -q 'targetRevision: 7.3.0' gitops/dev/bootstrap/applications.yaml
 grep -q 'auth_enabled: false' gitops/dev/monitoring/loki-values.yaml
 grep -q 'retention_period: 168h' gitops/dev/monitoring/loki-values.yaml
 grep -q 'size: 5Gi' gitops/dev/monitoring/loki-values.yaml
-grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/data-fluent-bit-values.yaml
+grep -q 'endpoint localstack\.' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'Name loki' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/data-fluent-bit-values.yaml
-grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/management-fluent-bit-values.yaml
+grep -q 'endpoint localstack\.' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'Name loki' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/management-fluent-bit-values.yaml
