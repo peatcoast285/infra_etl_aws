@@ -23,6 +23,11 @@ grafana:
       type: prometheus
       access: proxy
       url: http://k3d-qt-data-server-0:30090
+    - name: loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100
 crds:
   enabled: false
 prometheus:

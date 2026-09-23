@@ -54,3 +54,19 @@ config:
         log_group_name /qt-data/qt-management/platform
         log_stream_prefix fluent-bit-
         auto_create_group true
+
+    [OUTPUT]
+        Name loki
+        Match kube.*
+        host k3d-qt-management-server-0
+        port 30100
+        labels cluster=qt-management,namespace=$kubernetes['namespace_name'],pod=$kubernetes['pod_name'],container=$kubernetes['container_name']
+        line_format json
+
+    [OUTPUT]
+        Name loki
+        Match host.*
+        host k3d-qt-management-server-0
+        port 30100
+        labels cluster=qt-management,namespace=kube-system
+        line_format json

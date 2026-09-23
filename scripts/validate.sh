@@ -23,11 +23,18 @@ grep -q 'git://git-server/infra_qt_data' gitops/dev/bootstrap/projects.yaml
 grep -q '10.9.1' scripts/full-up.sh
 grep -q 'kube-prometheus-stack' gitops/dev/bootstrap/applications.yaml
 grep -q 'fluent-bit' gitops/dev/bootstrap/applications.yaml
+grep -q 'chart: loki' gitops/dev/bootstrap/applications.yaml
+grep -q 'targetRevision: 7.3.0' gitops/dev/bootstrap/applications.yaml
+grep -q 'auth_enabled: false' gitops/dev/monitoring/loki-values.yaml
+grep -q 'retention_period: 168h' gitops/dev/monitoring/loki-values.yaml
+grep -q 'size: 5Gi' gitops/dev/monitoring/loki-values.yaml
 grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/data-fluent-bit-values.yaml
+grep -q 'Name loki' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'endpoint host.k3d.internal' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/management-fluent-bit-values.yaml
+grep -q 'Name loki' gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/management-fluent-bit-values.yaml
 grep -q 'retention: 7d' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'memory: 512Mi' gitops/dev/monitoring/data-prometheus-values.yaml
@@ -36,12 +43,17 @@ grep -q 'storage: 30Gi' gitops/dev/monitoring/data-prometheus-values.yaml
 grep -q 'size: 10Gi' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'data-prometheus' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'http://observability-management-k-prometheus:9090' gitops/dev/monitoring/management-prometheus-values.yaml
+grep -q 'uid: loki' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'type: sts' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'existingSecret: observability-grafana-admin' gitops/dev/monitoring/management-prometheus-values.yaml
 grep -q 'create secret generic observability-grafana-admin' scripts/full-up.sh
+grep -q 'DATAHUB_SYSTEM_CLIENT_SECRET' local/.env.example
+grep -q 'create secret generic datahub-auth-secrets' scripts/full-up.sh
 grep -q 'retention-in-days 7' scripts/full-up.sh
 grep -q 'kind: CustomResourceDefinition' gitops/dev/bootstrap/projects.yaml
 grep -q 'namespace: kube-system' gitops/dev/bootstrap/projects.yaml
 grep -q 'docker exec k3d-qt-data-server-0 ctr' scripts/deploy_airflow.sh
+grep -q 'TRINO_ENDPOINT=.*deploy_airflow.sh' scripts/up.sh
 grep -q 'prometheus-operator-crds' gitops/dev/bootstrap/applications.yaml
 grep -q 'CrashLoopBackOff' gitops/dev/observability/resources.yaml
+grep -q 'name: loki-nodeport' gitops/dev/observability/resources.yaml

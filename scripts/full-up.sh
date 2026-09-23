@@ -10,9 +10,9 @@ test -f local/.env || { echo 'Create local/.env from local/.env.example first.' 
 set -a
 . local/.env
 set +a
+: "${DATAHUB_SYSTEM_CLIENT_SECRET:?Set DATAHUB_SYSTEM_CLIENT_SECRET in local/.env}"
 
-./scripts/up.sh
-TRINO_ENDPOINT=http://trino.trino.svc.cluster.local:8080 ./scripts/deploy_airflow.sh
+TRINO_ENDPOINT=http://trino.trino.svc.cluster.local:8080 ./scripts/up.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml --profile full up -d --wait git-server
 for log_group in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
     docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs create-log-group --log-group-name "$log_group" >/dev/null 2>&1 || true
@@ -29,6 +29,9 @@ kubectl --context "$DATA_CONTEXT" create namespace datahub --dry-run=client -o y
 kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-postgres \
     --from-literal=username=datahub \
     --from-literal=password=datahub \
+    --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-auth-secrets \
+    --from-literal=system_client_secret="$DATAHUB_SYSTEM_CLIENT_SECRET" \
     --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" create namespace monitoring --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" -n monitoring create secret generic postgres-exporter \

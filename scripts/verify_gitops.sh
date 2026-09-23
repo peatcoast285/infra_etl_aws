@@ -4,7 +4,7 @@ set -eu
 MANAGEMENT_CONTEXT=k3d-qt-management
 DATA_CONTEXT=k3d-qt-data
 
-for application in airflow trino datahub-prerequisites datahub observability-data observability-management fluent-bit-data fluent-bit-management observability-dashboards observability-exporters; do
+for application in airflow trino datahub-prerequisites datahub datahub-ingestion loki observability-data observability-management fluent-bit-data fluent-bit-management observability-dashboards observability-exporters; do
     kubectl --context "$MANAGEMENT_CONTEXT" -n argocd wait application/"$application" \
         --for=jsonpath='{.status.sync.status}'=Synced --timeout=10m
     kubectl --context "$MANAGEMENT_CONTEXT" -n argocd wait application/"$application" \
@@ -19,12 +19,43 @@ kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --exec
 kubectl --context "$DATA_CONTEXT" -n monitoring get prometheus observability-data-kube-pr-prometheus >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get alertmanager observability-data-kube-pr-alertmanager >/dev/null
 kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring rollout status statefulset/observability-management-grafana --timeout=5m >/dev/null
+kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get configmap platform-health-dashboard >/dev/null
+kubectl --context "$MANAGEMENT_CONTEXT" get --raw '/api/v1/namespaces/monitoring/services/http:observability-management-k-prometheus:9090/proxy/api/v1/query?query=up' | grep -Eq '"result":\[[^]]'
+kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring rollout status statefulset/loki --timeout=5m >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get daemonset fluent-bit-data >/dev/null
 kubectl --context "$MANAGEMENT_CONTEXT" -n monitoring get daemonset fluent-bit-management >/dev/null
 kubectl --context "$DATA_CONTEXT" -n monitoring get deployment postgres-exporter >/dev/null
 for log_group in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
     docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs describe-log-groups --log-group-name-prefix "$log_group" --query "logGroups[?logGroupName=='$log_group'].retentionInDays | [0]" --output text | grep -qx 7
 done
+
+DAG_ID=retail_iceberg_etl
+RUN_ID=local-full-$(date +%s)
+kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags unpause "$DAG_ID" >/dev/null
+kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags trigger --run-id "$RUN_ID" "$DAG_ID" >/dev/null
+for attempt in $(seq 1 120); do
+    kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags list-runs --state success --output json "$DAG_ID" | grep -q "$RUN_ID" && break
+    if kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags list-runs --state failed --output json "$DAG_ID" | grep -q "$RUN_ID"; then
+        echo "Airflow run $RUN_ID failed." >&2
+        exit 1
+    fi
+    sleep 10
+done
+kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags list-runs --state success --output json "$DAG_ID" | grep -q "$RUN_ID" || {
+    echo "Airflow run $RUN_ID did not finish within 20 minutes." >&2
+    exit 1
+}
+kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --execute 'SELECT count(*) >= 1 FROM iceberg.gold.daily_sales' | grep -qx true
+
+LOKI_QUERY='/api/v1/namespaces/monitoring/services/http:loki:3100/proxy/loki/api/v1/query_range?query=%7Bcluster%3D%22qt-data%22%2Cnamespace%3D%22airflow%22%7D&limit=1'
+for attempt in $(seq 1 60); do
+    kubectl --context "$MANAGEMENT_CONTEXT" get --raw "$LOKI_QUERY" | grep -Eq '"result":\[[^]]' && break
+    sleep 2
+done
+kubectl --context "$MANAGEMENT_CONTEXT" get --raw "$LOKI_QUERY" | grep -Eq '"result":\[[^]]' || {
+    echo 'Loki did not return an Airflow log within two minutes.' >&2
+    exit 1
+}
 
 kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"gitops-drift-test"}}}'
 for attempt in $(seq 1 90); do

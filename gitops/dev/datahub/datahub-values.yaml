@@ -32,6 +32,12 @@ datahub-frontend:
   replicaCount: 1
   service:
     type: ClusterIP
+  extraEnvs:
+    - name: DATAHUB_SYSTEM_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: datahub-auth-secrets
+          key: system_client_secret
   resources:
     requests:
       cpu: 250m

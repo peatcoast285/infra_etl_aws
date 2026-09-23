@@ -18,8 +18,11 @@ requires secrets. Never commit that file or generated cluster state.
 
 ## Local foundation
 
+The core profile starts LocalStack, PostgreSQL, Trino, the data cluster, and
+Airflow through one command:
+
 ```sh
-make up      # starts LocalStack, PostgreSQL, and the qt-data k3d cluster
+make up
 make health
 make down    # preserves cluster and database state
 make reset   # asks for an explicit destructive confirmation
@@ -31,13 +34,17 @@ The full profile keeps Argo CD on a separate management cluster and lets it
 reconcile Airflow and Trino on `qt-data` from the committed `dev` branch:
 
 ```sh
-make full-up
-make gitops-check
+make full-up      # starts the full profile and runs the acceptance check
+make gitops-check # reruns the acceptance check without rebuilding
 ```
 
 The full profile needs Docker Desktop configured with at least 16 GiB memory;
 its three k3d nodes share that allocation. After changing it, run `make reset`
 and then `make full-up`.
+
+Before starting it, set a persistent local `DATAHUB_SYSTEM_CLIENT_SECRET` in
+`local/.env` (for example, `openssl rand -base64 32`). It is used only to
+bootstrap DataHub and is created as a Kubernetes Secret; never commit it.
 
 Argo CD itself is installed by Helm in `scripts/full-up.sh`; no Argo
 Application manages or removes that installation. This is local GitOps
@@ -45,10 +52,11 @@ verification, not AWS runtime verification.
 
 The full profile also installs Prometheus and Fluent Bit in both clusters.
 Grafana runs only in `qt-management`, with datasources for each cluster;
-logs go to the local LocalStack CloudWatch Logs emulator. Alertmanager retains
-its default no-op receiver until a notification channel is configured. See
-[ADR 0004](docs/ADR/0004-local-observability-topology.md) for the local
-topology and its intentionally limited Argo permissions.
+logs go to both local Loki and the LocalStack CloudWatch Logs emulator.
+Alertmanager retains its default no-op receiver until a notification channel is
+configured. See [ADR 0004](docs/ADR/0004-local-observability-topology.md) for
+the metrics topology and limited Argo permissions, and
+[ADR 0005](docs/ADR/0005-local-loki-log-search.md) for local log search.
 
 ## Local observability and metadata interfaces
 
@@ -74,6 +82,10 @@ echo
 ```
 
 Grafana provides `management-prometheus` and `data-prometheus` datasources.
+It also provides `loki`. In **Explore**, select `loki` and start with
+`{cluster="qt-data", namespace="airflow"} |= "ERROR"`; narrow a failed task by
+its `pod` and `container` labels. These labels cover the Kubernetes pod logs,
+while CloudWatch remains available through the CLI.
 
 ### Prometheus
 
