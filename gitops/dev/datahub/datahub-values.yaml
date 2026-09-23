@@ -6,8 +6,6 @@ datahub-gms:
   replicaCount: 1
   service:
     type: ClusterIP
-  livenessProbe:
-    initialDelaySeconds: 300
   resources:
     requests:
       cpu: 500m
@@ -30,6 +28,11 @@ datahub-gms:
       value: DEV
     - name: DATAHUB_OPENLINEAGE_ORCHESTRATOR
       value: airflow
+    - name: DATAHUB_SYSTEM_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: datahub-auth-secrets
+          key: system_client_secret
 datahub-frontend:
   replicaCount: 1
   service:
