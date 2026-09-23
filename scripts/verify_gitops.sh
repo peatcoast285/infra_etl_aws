@@ -57,6 +57,16 @@ kubectl --context "$MANAGEMENT_CONTEXT" get --raw "$LOKI_QUERY" | grep -Eq '"res
     exit 1
 }
 
+for log_group in /qt-data/qt-data/workloads /qt-data/qt-management/workloads; do
+    docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack \
+        awslocal logs filter-log-events --log-group-name "$log_group" \
+        --start-time "$(($(date +%s) - 300))000" --limit 1 \
+        --query 'length(events)' --output text | grep -qx 1 || {
+        echo "CloudWatch has no recent events in $log_group." >&2
+        exit 1
+    }
+done
+
 kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"gitops-drift-test"}}}'
 for attempt in $(seq 1 90); do
     selector=$(kubectl --context "$DATA_CONTEXT" -n trino get service trino -o jsonpath='{.spec.selector.app}')

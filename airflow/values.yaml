@@ -23,6 +23,10 @@ statsd:
 data:
   metadataSecretName: airflow-metadata
 
+fernetKeySecretName: airflow-local-keys
+apiSecretKeySecretName: airflow-local-keys
+jwtSecretName: airflow-local-keys
+
 config:
   logging:
     remote_logging: "True"

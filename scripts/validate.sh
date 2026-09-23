@@ -8,6 +8,10 @@ docker compose -p qt-data-platform -f local/compose.yaml config --no-interpolate
 grep -q 'create configmap airflow-source-a' scripts/deploy_airflow.sh
 grep -q 'mountPath: /opt/airflow/data/source_a' airflow/values.yaml
 grep -q 'GLUE_ENDPOINT_URL=http://host.docker.internal:4566' scripts/deploy_airflow.sh
+grep -q 'LOCALSTACK_ENDPOINT_URL=http://localstack.:4566' scripts/deploy_airflow.sh
+grep -q 'apiSecretKeySecretName: airflow-local-keys' airflow/values.yaml
+grep -q 'jwtSecretName: airflow-local-keys' airflow/values.yaml
+grep -q 'fernetKeySecretName: airflow-local-keys' airflow/values.yaml
 ! grep -q -- '--ignore-not-found' scripts/deploy_airflow.sh
 test -f local/postgres/bootstrap.sql
 test -f local/trino/etc/catalog/iceberg.properties
@@ -29,6 +33,7 @@ grep -q 'auth_enabled: false' gitops/dev/monitoring/loki-values.yaml
 grep -q 'retention_period: 168h' gitops/dev/monitoring/loki-values.yaml
 grep -q 'size: 5Gi' gitops/dev/monitoring/loki-values.yaml
 grep -q 'endpoint localstack\.' gitops/dev/monitoring/data-fluent-bit-values.yaml
+grep -q 'Refresh_Interval 1' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'port 4566' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q 'Name loki' gitops/dev/monitoring/data-fluent-bit-values.yaml
 grep -q "namespace_name'] ^kube-system\$ host.\$TAG false" gitops/dev/monitoring/data-fluent-bit-values.yaml
