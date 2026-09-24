@@ -11,8 +11,8 @@ set +a
 
 AIRFLOW_DATABASE_URL=$(python3 -c 'import os, urllib.parse; print("postgresql+psycopg2://{}:{}@postgres:5432/{}".format(urllib.parse.quote(os.environ["POSTGRES_USER"], safe=""), urllib.parse.quote(os.environ["POSTGRES_PASSWORD"], safe=""), urllib.parse.quote(os.environ["POSTGRES_DB"], safe="")))')
 LOCALSTACK_ENDPOINT_URL=http://localstack.:4566
-GLUE_ENDPOINT_URL=http://host.docker.internal:4566
-GLUE_JDBC_URI=jdbc:postgresql://host.docker.internal:5433/$POSTGRES_DB
+GLUE_ENDPOINT_URL=http://localstack.:4566
+GLUE_JDBC_URI=jdbc:postgresql://postgres:5432/$POSTGRES_DB
 TRINO_ENDPOINT=${TRINO_ENDPOINT:-http://trino:8080}
 AIRFLOW_AWS_CONNECTION=aws://test:test@/?region_name=us-east-1\&endpoint_url=http%3A%2F%2Flocalstack.%3A4566
 PIPELINE_RUNTIME=$(LOCALSTACK_ENDPOINT_URL="$LOCALSTACK_ENDPOINT_URL" GLUE_ENDPOINT_URL="$GLUE_ENDPOINT_URL" GLUE_JDBC_URI="$GLUE_JDBC_URI" TRINO_ENDPOINT="$TRINO_ENDPOINT" python3 -c 'import json, os; print(json.dumps({"source_bucket": "airflow-lab", "warehouse_uri": "s3://airflow-lab/iceberg/warehouse", "catalog_name": "qt_data", "source_prefix": "s3://airflow-lab/source_a", "glue_role_arn": "arn:aws:iam::000000000000:role/local-glue-role", "endpoint_url": os.environ["LOCALSTACK_ENDPOINT_URL"], "glue_endpoint_url": os.environ["GLUE_ENDPOINT_URL"], "jdbc_uri": os.environ["GLUE_JDBC_URI"], "jdbc_user": os.environ["POSTGRES_USER"], "jdbc_password": os.environ["POSTGRES_PASSWORD"], "jdbc_driver_s3_uri": "s3://airflow-lab/artifacts/postgresql-42.7.7.jar", "target_file_size_bytes": 268435456, "trino_endpoint": os.environ["TRINO_ENDPOINT"], "trino_catalog": "iceberg", "datahub_endpoint": "http://datahub-datahub-gms.datahub.svc.cluster.local:8080", "minimum_rows": 1, "aws_access_key_id": "test", "aws_secret_access_key": "test"}))')

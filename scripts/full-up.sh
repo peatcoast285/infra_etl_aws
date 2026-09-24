@@ -12,6 +12,24 @@ set -a
 set +a
 : "${DATAHUB_SYSTEM_CLIENT_SECRET:?Set DATAHUB_SYSTEM_CLIENT_SECRET in local/.env}"
 
+ensure_datahub_auth_secret() {
+    if ! kubectl --context "$DATA_CONTEXT" -n datahub get secret datahub-auth-secrets >/dev/null 2>&1; then
+        SIGNING_KEY=$(openssl rand -hex 32)
+        TOKEN_SALT=$(openssl rand -hex 32)
+        kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-auth-secrets \
+            --from-literal=system_client_secret="$DATAHUB_SYSTEM_CLIENT_SECRET" \
+            --from-literal=token_service_signing_key="$SIGNING_KEY" \
+            --from-literal=token_service_salt="$TOKEN_SALT"
+    fi
+    for key in token_service_signing_key token_service_salt; do
+        if test "$(kubectl --context "$DATA_CONTEXT" -n datahub get secret datahub-auth-secrets -o go-template="{{if index .data \"$key\"}}present{{end}}")" != present; then
+            KEY_VALUE=$(openssl rand -hex 32)
+            kubectl --context "$DATA_CONTEXT" -n datahub patch secret datahub-auth-secrets --type=merge \
+                -p "{\"stringData\":{\"$key\":\"$KEY_VALUE\"}}" >/dev/null
+        fi
+    done
+}
+
 TRINO_ENDPOINT=http://trino.trino.svc.cluster.local:8080 ./scripts/up.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml --profile full up -d --wait git-server
 for log_group in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
@@ -30,6 +48,7 @@ kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-postg
     --from-literal=username=datahub \
     --from-literal=password=datahub \
     --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
+ensure_datahub_auth_secret
 kubectl --context "$DATA_CONTEXT" create namespace monitoring --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" -n monitoring create secret generic postgres-exporter \
     --from-literal=data_source_name="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=disable" \
@@ -85,13 +104,6 @@ for attempt in $(seq 1 120); do
     sleep 5
 done
 test "$SYNC_REVISION" = "$REVISION" && test "$SYNC_STATUS" = Synced || { echo 'DataHub did not sync the current GitOps revision.' >&2; exit 1; }
-if ! kubectl --context "$DATA_CONTEXT" -n datahub get secret datahub-auth-secrets >/dev/null 2>&1; then
-    SIGNING_KEY=$(openssl rand -hex 32)
-    TOKEN_SALT=$(openssl rand -hex 32)
-    kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-auth-secrets \
-        --from-literal=system_client_secret="$DATAHUB_SYSTEM_CLIENT_SECRET" \
-        --from-literal=token_service_signing_key="$SIGNING_KEY" \
-        --from-literal=token_service_salt="$TOKEN_SALT"
-fi
+ensure_datahub_auth_secret
 ./scripts/verify_gitops.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml stop trino

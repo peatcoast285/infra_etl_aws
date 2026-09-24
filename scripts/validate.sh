@@ -7,7 +7,8 @@ grep -qi 'sha256' docs/platform-contract.md
 docker compose -p qt-data-platform -f local/compose.yaml config --no-interpolate >/dev/null
 grep -q 'create configmap airflow-source-a' scripts/deploy_airflow.sh
 grep -q 'mountPath: /opt/airflow/data/source_a' airflow/values.yaml
-grep -q 'GLUE_ENDPOINT_URL=http://host.docker.internal:4566' scripts/deploy_airflow.sh
+grep -q 'GLUE_ENDPOINT_URL=http://localstack.:4566' scripts/deploy_airflow.sh
+grep -q 'GLUE_JDBC_URI=jdbc:postgresql://postgres:5432/' scripts/deploy_airflow.sh
 grep -q 'LOCALSTACK_ENDPOINT_URL=http://localstack.:4566' scripts/deploy_airflow.sh
 grep -q 'apiSecretKeySecretName: airflow-local-keys' airflow/values.yaml
 grep -q 'jwtSecretName: airflow-local-keys' airflow/values.yaml
