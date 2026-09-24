@@ -36,12 +36,12 @@ holds the dashboard and PostgreSQL exporter, and `scripts/full-up.sh` creates
 the local log groups, exporter secret, and a preserved random Grafana admin
 secret. Prometheus retains seven days in 30 Gi volumes; Grafana has one
 replica and a 10 Gi volume. CloudWatch Logs groups use seven-day retention.
-Fluent Bit sends to `host.k3d.internal:4566`, routes `kube-system` records to
-platform groups, and omits the optional machine-id host mount, which k3d does
-not provide as a file. The dashboard includes a DataHub CrashLoopBackOff
-signal rather than treating all running pods as healthy. Production,
-Terraform, remote notification channels, and AWS-runtime claims remain
-unchanged.
+Fluent Bit sends to the Docker-network `localstack.:4566` service, routes
+`kube-system` records to platform groups, and omits the optional machine-id
+host mount, which k3d does not provide as a file. The dashboard includes a
+DataHub CrashLoopBackOff signal rather than treating all running pods as
+healthy. Production, Terraform, remote notification channels, and AWS-runtime
+claims remain unchanged.
 
 ## Alternatives considered
 
@@ -61,8 +61,10 @@ changes.
 least 16 GiB allocated to Docker Desktop: the three k3d nodes share that host
 allocation, and lower capacity causes SystemOOM before Argo can reconcile.
 After that preflight, `make full-up` verifies the local observability profile.
-`make gitops-check` also checks the wider platform and can be blocked by
-unrelated workload bootstrap failures; it remains local verification only.
+`make gitops-check` requires recent workload events in both clusters' CloudWatch
+groups, not just the pre-created groups and retention policies. It also checks
+the wider platform and can be blocked by unrelated workload bootstrap failures;
+it remains local verification only.
 
 ## Suggestions and enhancements
 

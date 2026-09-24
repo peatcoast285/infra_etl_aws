@@ -1,7 +1,7 @@
 # Architecture decision records
 
 One file records one durable decision: its context, chosen direction, and why.
-Use the next sequential number: `0002-short-decision-name.md`.
+Use the next sequential number: `NNNN-short-decision-name.md`.
 
 Start from [`template.md`](template.md). Update an ADR's status when the
 decision is superseded; do not rewrite its original rationale.
@@ -13,3 +13,4 @@ decision is superseded; do not rewrite its original rationale.
 - [0003 — Run local DataHub with PostgreSQL-backed queueing](0003-local-datahub-pgqueue-catalog.md)
 - [0004 — Run local observability in both clusters](0004-local-observability-topology.md)
 - [0005 — Add local log search with Loki](0005-local-loki-log-search.md)
+- [0006 — Persist LocalStack state alongside the local catalog](0006-persist-localstack-state.md)

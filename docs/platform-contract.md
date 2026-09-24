@@ -54,11 +54,13 @@ prod.
 | k3d / k3s | 5.9.0 / 1.35.5-k3s1 | local verified 2026-09-16 |
 | Argo CD chart / app | 10.9.1 / 3.5.3 | local verified 2026-09-16 |
 | Airflow chart | 1.22.0 | local verified 2026-09-16 |
-| Loki chart | 7.3.0 | local full pending verification |
+| Loki chart | 7.3.0 | local verified 2026-09-24 |
 | Terraform modules | select after rendering and local validation | pending |
 
 ## Local inputs
 
 `local/.env` is ignored and holds only machine-local secrets. The committed
 example has blank values. Normal shutdown preserves state; a reset must name
-and confirm each target before deletion.
+and confirm each target before deletion. LocalStack state persists on a named
+volume alongside the PostgreSQL catalog; see
+[ADR 0006](ADR/0006-persist-localstack-state.md).

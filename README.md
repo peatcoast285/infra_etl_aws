@@ -44,7 +44,22 @@ and then `make full-up`.
 
 Before starting it, set a persistent local `DATAHUB_SYSTEM_CLIENT_SECRET` in
 `local/.env` (for example, `openssl rand -base64 32`). It is used only to
-bootstrap DataHub and is created as a Kubernetes Secret; never commit it.
+bootstrap DataHub; never commit it. The startup script creates
+`datahub-auth-secrets` with that value and persistent generated token keys,
+including any keys missing from an older local Secret. Argo does not provision
+this Secret.
+
+The startup script also creates `airflow-local-keys` once in the data cluster
+and reuses its API, JWT, and Fernet keys on later starts. Normal shutdown keeps
+these secrets; `make reset` removes them with the cluster.
+
+LocalStack persists S3 and log state in its named volume so Iceberg files stay
+aligned with the PostgreSQL catalog across normal restarts. Older local stacks
+that ran without persistence may already have catalog entries pointing to
+missing S3 metadata; rebuilding disposable local state requires the explicitly
+destructive `make reset`, not an automatic cleanup during `make full-up`.
+See [ADR 0006](docs/ADR/0006-persist-localstack-state.md) for the persistence
+decision and the verified restart check.
 
 Argo CD itself is installed by Helm in `scripts/full-up.sh`; no Argo
 Application manages or removes that installation. This is local GitOps
@@ -83,9 +98,9 @@ echo
 
 Grafana provides `management-prometheus` and `data-prometheus` datasources.
 It also provides `loki`. In **Explore**, select `loki` and start with
-`{cluster="qt-data", namespace="airflow"} |= "ERROR"`; narrow a failed task by
-its `pod` and `container` labels. These labels cover the Kubernetes pod logs,
-while CloudWatch remains available through the CLI.
+`{cluster="qt-data", namespace="airflow"} |= "Task failed with exception"`;
+narrow a failed task by its `pod` and `container` labels. These labels cover
+the Kubernetes pod logs, while CloudWatch remains available through the CLI.
 
 ### Prometheus
 
