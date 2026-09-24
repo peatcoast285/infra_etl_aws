@@ -5,6 +5,7 @@ test -f docs/platform-contract.md
 test -f local/.env.example
 grep -qi 'sha256' docs/platform-contract.md
 docker compose -p qt-data-platform -f local/compose.yaml config --no-interpolate >/dev/null
+grep -q 'PERSISTENCE: "1"' local/compose.yaml
 grep -q 'create configmap airflow-source-a' scripts/deploy_airflow.sh
 grep -q 'mountPath: /opt/airflow/data/source_a' airflow/values.yaml
 grep -q 'GLUE_ENDPOINT_URL=http://localstack.:4566' scripts/deploy_airflow.sh
