@@ -30,9 +30,6 @@ kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-postg
     --from-literal=username=datahub \
     --from-literal=password=datahub \
     --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
-kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-auth-secrets \
-    --from-literal=system_client_secret="$DATAHUB_SYSTEM_CLIENT_SECRET" \
-    --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" create namespace monitoring --dry-run=client -o yaml | kubectl --context "$DATA_CONTEXT" apply -f -
 kubectl --context "$DATA_CONTEXT" -n monitoring create secret generic postgres-exporter \
     --from-literal=data_source_name="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=disable" \
@@ -79,5 +76,22 @@ kubectl --context "$MANAGEMENT_CONTEXT" -n argocd label secret qt-data-cluster a
 
 kubectl --context "$MANAGEMENT_CONTEXT" apply -f gitops/dev/bootstrap/projects.yaml
 kubectl --context "$MANAGEMENT_CONTEXT" apply -f gitops/dev/bootstrap/applications.yaml
+kubectl --context "$MANAGEMENT_CONTEXT" -n argocd annotate application datahub argocd.argoproj.io/refresh=hard --overwrite
+REVISION=$(git rev-parse dev)
+for attempt in $(seq 1 120); do
+    SYNC_REVISION=$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get application datahub -o jsonpath='{.status.sync.revisions[1]}')
+    SYNC_STATUS=$(kubectl --context "$MANAGEMENT_CONTEXT" -n argocd get application datahub -o jsonpath='{.status.sync.status}')
+    test "$SYNC_REVISION" = "$REVISION" && test "$SYNC_STATUS" = Synced && break
+    sleep 5
+done
+test "$SYNC_REVISION" = "$REVISION" && test "$SYNC_STATUS" = Synced || { echo 'DataHub did not sync the current GitOps revision.' >&2; exit 1; }
+if ! kubectl --context "$DATA_CONTEXT" -n datahub get secret datahub-auth-secrets >/dev/null 2>&1; then
+    SIGNING_KEY=$(openssl rand -hex 32)
+    TOKEN_SALT=$(openssl rand -hex 32)
+    kubectl --context "$DATA_CONTEXT" -n datahub create secret generic datahub-auth-secrets \
+        --from-literal=system_client_secret="$DATAHUB_SYSTEM_CLIENT_SECRET" \
+        --from-literal=token_service_signing_key="$SIGNING_KEY" \
+        --from-literal=token_service_salt="$TOKEN_SALT"
+fi
 ./scripts/verify_gitops.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml stop trino

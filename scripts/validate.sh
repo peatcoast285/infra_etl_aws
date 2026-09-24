@@ -54,11 +54,14 @@ grep -q 'existingSecret: observability-grafana-admin' gitops/dev/monitoring/mana
 grep -q 'create secret generic observability-grafana-admin' scripts/full-up.sh
 grep -q 'DATAHUB_SYSTEM_CLIENT_SECRET' local/.env.example
 grep -q 'create secret generic datahub-auth-secrets' scripts/full-up.sh
+grep -q 'provisionSecrets:' gitops/dev/datahub/datahub-values.yaml
+grep -q 'token_service_signing_key=' scripts/full-up.sh
 grep -q 'retention-in-days 7' scripts/full-up.sh
 grep -q 'kind: CustomResourceDefinition' gitops/dev/bootstrap/projects.yaml
 grep -q 'namespace: kube-system' gitops/dev/bootstrap/projects.yaml
-grep -q 'docker exec k3d-qt-data-server-0 ctr' scripts/deploy_airflow.sh
+grep -q 'docker exec -i "$node" ctr' scripts/deploy_airflow.sh
 grep -q 'TRINO_ENDPOINT=.*deploy_airflow.sh' scripts/up.sh
+grep -q -- '--output-format TSV' scripts/verify_gitops.sh
 grep -q 'prometheus-operator-crds' gitops/dev/bootstrap/applications.yaml
 grep -q 'CrashLoopBackOff' gitops/dev/observability/resources.yaml
 grep -q 'name: loki-nodeport' gitops/dev/observability/resources.yaml

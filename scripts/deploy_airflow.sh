@@ -22,7 +22,9 @@ docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml u
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml run --rm catalog-bootstrap
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml up -d --wait trino
 docker build -f "$PIPELINE_DIR/docker/Dockerfile" -t qt-data-airflow:3.3.1 "$PIPELINE_DIR"
-k3d image import qt-data-airflow:3.3.1 --cluster qt-data || docker exec k3d-qt-data-server-0 ctr -n k8s.io images ls -q | grep -qx docker.io/library/qt-data-airflow:3.3.1
+for node in k3d-qt-data-server-0 k3d-qt-data-agent-0; do
+    docker save qt-data-airflow:3.3.1 | docker exec -i "$node" ctr -n k8s.io images import -
+done
 kubectl create namespace airflow --dry-run=client -o yaml | kubectl apply -f -
 if ! kubectl -n airflow get secret airflow-local-keys >/dev/null 2>&1; then
     if kubectl -n airflow get secret airflow-fernet-key >/dev/null 2>&1; then

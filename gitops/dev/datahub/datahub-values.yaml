@@ -102,3 +102,5 @@ global:
       enabled: false
     metadata_service_authentication:
       enabled: false
+      provisionSecrets:
+        enabled: false

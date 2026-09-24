@@ -45,7 +45,7 @@ kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler -
     echo "Airflow run $RUN_ID did not finish within 20 minutes." >&2
     exit 1
 }
-kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --execute 'SELECT count(*) >= 1 FROM iceberg.gold.daily_sales' | grep -qx true
+kubectl --context "$DATA_CONTEXT" -n trino exec deployment/trino -- trino --output-format TSV --execute 'SELECT count(*) >= 1 FROM iceberg.gold.daily_sales' | grep -qx true
 
 LOKI_QUERY='/api/v1/namespaces/monitoring/services/http:loki:3100/proxy/loki/api/v1/query_range?query=%7Bcluster%3D%22qt-data%22%2Cnamespace%3D%22airflow%22%7D&limit=1'
 for attempt in $(seq 1 60); do
