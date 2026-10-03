@@ -1,4 +1,4 @@
-.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check up full-up health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
+.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
 
 validate:
 	./scripts/validate.sh
@@ -51,11 +51,27 @@ terraform-validate:
 	TF_DATA_DIR="$$work_dir" "$${TERRAFORM:-terraform}" -chdir=terraform/bootstrap validate; \
 	TF_DATA_DIR="$$work_dir" "$${TERRAFORM:-terraform}" -chdir=terraform/bootstrap test
 
-up:
+up: full-up
+
+core-up:
+	sh ./scripts/ui.sh down
 	./scripts/up.sh
+	sh ./scripts/ui.sh up core
 
 full-up:
 	./scripts/full-up.sh
+
+ui-up:
+	sh ./scripts/ui.sh up full
+
+ui-down:
+	sh ./scripts/ui.sh down
+
+ui-check:
+	sh ./scripts/ui.sh check full
+
+ui-test:
+	sh ./scripts/test_ui.sh
 
 health:
 	./scripts/health.sh

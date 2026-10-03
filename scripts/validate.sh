@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+sh -n scripts/ui.sh
+sh -n scripts/test_ui.sh
 test -f docs/platform-contract.md
 test -f local/.env.example
 grep -qi 'sha256' docs/platform-contract.md

@@ -30,9 +30,24 @@ OpenSearch, observability, and Argo CD. DataHub and OpenSearch are
 Argo-managed in the local data cluster; DataHub uses PostgreSQL `pgqueue` with
 seven-day retention, while a one-shot Kubernetes Job ingests Trino metadata.
 Managed ingestion scheduling, DataHub actions, and CDC remain disabled.
+`make up` starts the full profile and its host UI endpoints; `make core-up`
+selects the smaller profile. Managed UI forwards stop with `make down`.
+See [ADR 0007](ADR/0007-manage-local-ui-lifecycle.md).
 The local profile gives DataHub its own disposable `datahub` PostgreSQL
 database and role; Airflow and the Iceberg catalog remain in the configured
 platform database.
+
+## Local verification status
+
+**Local verified 2026-10-03 — full profile.** Five consecutive
+`make gitops-check` runs exited 0 against the local k3d/LocalStack stack:
+Argo applications Synced/Healthy, a successful `retail_iceberg_etl` run,
+non-empty `iceberg.gold.daily_sales`, Loki and CloudWatch log delivery, Loki
+lookup of a deliberately failed Airflow task by Kubernetes labels, and Argo
+self-heal of Trino Service drift (local Argo self-heal backoff capped at 10 s
+in `gitops/local/argocd-values.yaml`). This is local-emulator verification
+only, not AWS-runtime verification. The `core` profile is a subset of the same
+stack and was not separately re-verified on that date.
 
 ## Terraform bootstrap boundary
 

@@ -7,6 +7,10 @@ applicationSet:
 configs:
   params:
     server.insecure: true
+    # Argo's default self-heal backoff grows 2s,6s,18s,... up to 300s after
+    # repeated drift, so a drift test can wait ~5 minutes for a revert.
+    # Cap it for the local profile so self-heal stays bounded and testable.
+    controller.self.heal.backoff.cap.seconds: "10"
 controller:
   resources:
     requests:

@@ -30,6 +30,7 @@ ensure_datahub_auth_secret() {
     done
 }
 
+sh ./scripts/ui.sh down
 TRINO_ENDPOINT=http://trino.trino.svc.cluster.local:8080 ./scripts/up.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml --profile full up -d --wait git-server
 for log_group in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
@@ -107,3 +108,4 @@ test "$SYNC_REVISION" = "$REVISION" && test "$SYNC_STATUS" = Synced || { echo 'D
 ensure_datahub_auth_secret
 ./scripts/verify_gitops.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml stop trino
+sh ./scripts/ui.sh up full

@@ -14,5 +14,6 @@ decision is superseded; do not rewrite its original rationale.
 - [0004 — Run local observability in both clusters](0004-local-observability-topology.md)
 - [0005 — Add local log search with Loki](0005-local-loki-log-search.md)
 - [0006 — Persist LocalStack state alongside the local catalog](0006-persist-localstack-state.md)
+- [0007 — Manage local UI endpoints with platform startup](0007-manage-local-ui-lifecycle.md)
 - [0008 — Bootstrap Terraform state in an isolated root](0008-bootstrap-terraform-state.md)
 - [0009 — Accept the Terraform bootstrap on LocalStack only](0009-local-terraform-acceptance.md)

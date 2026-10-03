@@ -67,6 +67,35 @@ for log_group in /qt-data/qt-data/workloads /qt-data/qt-management/workloads; do
     }
 done
 
+# Failed-task lookup: drift the Trino Service so validate_with_trino fails in a
+# worker pod, then find that failure in Loki by Kubernetes labels. Argo
+# auto-sync is paused on the trino application only while the drift is held
+# (otherwise self-heal can revert it before the task reaches Trino) and is always
+# restored on exit.
+TRINO_AUTOSYNC='{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+trap 'kubectl --context "$MANAGEMENT_CONTEXT" -n argocd patch application trino --type=merge -p "$TRINO_AUTOSYNC" >/dev/null 2>&1 || true' EXIT
+FAILED_RUN_ID=local-failed-$(date +%s)
+kubectl --context "$MANAGEMENT_CONTEXT" -n argocd patch application trino --type=merge -p '{"spec":{"syncPolicy":{"automated":null}}}' >/dev/null
+kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"gitops-drift-test"}}}'
+kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags trigger --run-id "$FAILED_RUN_ID" "$DAG_ID" >/dev/null
+for attempt in $(seq 1 60); do
+    kubectl --context "$DATA_CONTEXT" -n airflow exec deployment/airflow-scheduler --container scheduler -- airflow dags list-runs --state failed --output json "$DAG_ID" | grep -q "$FAILED_RUN_ID" && break
+    sleep 3
+done
+FAILED_QUERY=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote("{cluster=\"qt-data\",namespace=\"airflow\"} |= \"Task failed with exception\" |= \"" + sys.argv[1] + "\""))' "$FAILED_RUN_ID")
+FAILED_LOKI_QUERY="/api/v1/namespaces/monitoring/services/http:loki:3100/proxy/loki/api/v1/query_range?limit=1&query=$FAILED_QUERY"
+for attempt in $(seq 1 60); do
+    kubectl --context "$MANAGEMENT_CONTEXT" get --raw "$FAILED_LOKI_QUERY" | grep -Eq '"result":\[[^]]' && break
+    sleep 2
+done
+kubectl --context "$MANAGEMENT_CONTEXT" get --raw "$FAILED_LOKI_QUERY" | grep -Eq '"result":\[[^]]' || {
+    kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"trino"}}}' >/dev/null
+    echo "Loki did not return the failed Airflow task for run $FAILED_RUN_ID." >&2
+    exit 1
+}
+echo "Loki found the failed Airflow task for run $FAILED_RUN_ID."
+kubectl --context "$MANAGEMENT_CONTEXT" -n argocd patch application trino --type=merge -p "$TRINO_AUTOSYNC" >/dev/null
+
 kubectl --context "$DATA_CONTEXT" -n trino patch service trino --type=merge -p '{"spec":{"selector":{"app":"gitops-drift-test"}}}'
 for attempt in $(seq 1 90); do
     selector=$(kubectl --context "$DATA_CONTEXT" -n trino get service trino -o jsonpath='{.spec.selector.app}')

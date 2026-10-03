@@ -1,162 +1,24 @@
-# QT data platform infrastructure
+# QT data platform — local operations
 
-This repository owns environment configuration, local-platform orchestration,
-Terraform, GitOps, release contracts, and operational runbooks. Pipeline code
-belongs in `poc_qt_spark`.
+This repository owns infrastructure, local startup, GitOps, monitoring, and
+operational runbooks. Pipeline DAGs, Python/Spark code, tests, and source fixtures
+belong in the sibling `poc_airflow` checkout (GitHub repository `poc_qt_spark`).
 
-Read [the platform contract](docs/platform-contract.md) before adding an
-environment or workload.
+This guide describes the **implemented local environment**, not verified AWS
+infrastructure. See the [platform contract](docs/platform-contract.md), the
+[governing specification](../poc_airflow/docs/specs/qt-data-platform.md), and
+[architecture decisions](docs/ADR/README.md).
 
-## Validate
+## Contents
 
-```sh
-make validate
-```
-
-Copy `local/.env.example` to `local/.env` and fill it locally when a command
-requires secrets. Never commit that file or generated cluster state.
-
-## Local foundation
-
-The core profile starts LocalStack, PostgreSQL, Trino, the data cluster, and
-Airflow through one command:
-
-```sh
-make up
-make health
-make down    # preserves cluster and database state
-make reset   # asks for an explicit destructive confirmation
-```
-
-## Local full GitOps profile
-
-The full profile keeps Argo CD on a separate management cluster and lets it
-reconcile Airflow and Trino on `qt-data` from the committed `dev` branch:
-
-```sh
-make full-up      # starts the full profile and runs the acceptance check
-make gitops-check # reruns the acceptance check without rebuilding
-```
-
-The full profile needs Docker Desktop configured with at least 16 GiB memory;
-its three k3d nodes share that allocation. After changing it, run `make reset`
-and then `make full-up`.
-
-Before starting it, set a persistent local `DATAHUB_SYSTEM_CLIENT_SECRET` in
-`local/.env` (for example, `openssl rand -base64 32`). It is used only to
-bootstrap DataHub; never commit it. The startup script creates
-`datahub-auth-secrets` with that value and persistent generated token keys,
-including any keys missing from an older local Secret. Argo does not provision
-this Secret.
-
-The startup script also creates `airflow-local-keys` once in the data cluster
-and reuses its API, JWT, and Fernet keys on later starts. Normal shutdown keeps
-these secrets; `make reset` removes them with the cluster.
-
-LocalStack persists S3 and log state in its named volume so Iceberg files stay
-aligned with the PostgreSQL catalog across normal restarts. Older local stacks
-that ran without persistence may already have catalog entries pointing to
-missing S3 metadata; rebuilding disposable local state requires the explicitly
-destructive `make reset`, not an automatic cleanup during `make full-up`.
-See [ADR 0006](docs/ADR/0006-persist-localstack-state.md) for the persistence
-decision and the verified restart check.
-
-Argo CD itself is installed by Helm in `scripts/full-up.sh`; no Argo
-Application manages or removes that installation. This is local GitOps
-verification, not AWS runtime verification.
-
-The full profile also installs Prometheus and Fluent Bit in both clusters.
-Grafana runs only in `qt-management`, with datasources for each cluster;
-logs go to both local Loki and the LocalStack CloudWatch Logs emulator.
-Alertmanager retains its default no-op receiver until a notification channel is
-configured. See [ADR 0004](docs/ADR/0004-local-observability-topology.md) for
-the metrics topology and limited Argo permissions, and
-[ADR 0005](docs/ADR/0005-local-loki-log-search.md) for local log search.
-
-## Local observability and metadata interfaces
-
-Start the full profile first. Each `*-ui` target is a foreground
-port-forward, so run it in its own terminal and stop it with `Ctrl-C`. All
-URLs below are local-only. Trino is exposed directly at
-<http://localhost:8081>.
-
-### Grafana
-
-```sh
-make grafana-ui
-```
-
-Open <http://localhost:3000>, sign in as `admin`, then open the provisioned
-**Platform health** dashboard. Retrieve the generated local password without
-placing it in a file:
-
-```sh
-kubectl --context k3d-qt-management -n monitoring get secret \
-  observability-grafana-admin -o jsonpath='{.data.admin-password}' | base64 --decode
-echo
-```
-
-Grafana provides `management-prometheus` and `data-prometheus` datasources.
-It also provides `loki`. In **Explore**, select `loki` and start with
-`{cluster="qt-data", namespace="airflow"} |= "Task failed with exception"`;
-narrow a failed task by its `pod` and `container` labels. These labels cover
-the Kubernetes pod logs, while CloudWatch remains available through the CLI.
-
-### Prometheus
-
-Use a separate port for each cluster when both UIs are needed:
-
-```sh
-make prometheus-management-ui
-make prometheus-data-ui
-```
-
-Open <http://localhost:9090> for management metrics or
-<http://localhost:9091> for data-cluster metrics. Grafana is the preferred
-place to compare both datasources.
-
-### DataHub
-
-Check that the frontend is ready, then port-forward it:
-
-```sh
-kubectl --context k3d-qt-data -n datahub get deployment datahub-datahub-frontend
-make datahub-ui
-```
-
-Open <http://localhost:9002>. If the deployment is not ready, follow the
-DataHub bootstrap task in [issue #10](https://github.com/peatcoast285/poc_qt_spark/issues/10);
-do not treat the observability dashboard as proof that DataHub itself is
-healthy.
-
-### Fluent Bit and local CloudWatch Logs
-
-Fluent Bit has no browser UI. Confirm both DaemonSets and inspect their logs:
-
-```sh
-kubectl --context k3d-qt-data -n monitoring get daemonset fluent-bit-data
-kubectl --context k3d-qt-management -n monitoring get daemonset fluent-bit-management
-make fluent-bit-data-logs
-make fluent-bit-management-logs
-```
-
-It writes to four LocalStack CloudWatch groups: `qt-data` and
-`qt-management`, each with `workloads` and `platform` suffixes. List groups or
-follow a stream through the LocalStack CLI:
-
-```sh
-docker compose -f local/compose.yaml exec localstack awslocal logs describe-log-groups
-make cloudwatch-logs
-LOG_GROUP=/qt-data/qt-management/platform make cloudwatch-logs
-```
-
-### Airflow
-
-```sh
-make airflow-ui
-```
-
-Open <http://localhost:8082>. This avoids Trino's direct local port at 8081.
+- [Start, check, and stop](#start-check-and-stop)
+- [Service map and endpoints](#service-map-and-endpoints)
+- [Login accounts and credential retrieval](#login-accounts-and-credential-retrieval)
+- [Data Platform operations](#data-platform-operations)
+- [Infrastructure and Argo CD](#infrastructure-and-argo-cd)
+- [Logs and monitoring](#logs-and-monitoring)
+- [Troubleshooting and verification](#troubleshooting-and-verification)
+- [Terraform state bootstrap](#terraform-state-bootstrap)
 
 ## Terraform state bootstrap
 
@@ -178,7 +40,7 @@ bootstrap design, and the
 [bootstrap, migration, and recovery runbook](docs/runbooks/terraform-state-bootstrap.md)
 for the detailed procedure.
 
-With the local platform running (`make up`), the normal
+With the local platform running (`make up` or `make core-up`), the normal
 sequence from the repository root is:
 
 ```sh
@@ -203,3 +65,462 @@ bootstrap; follow the runbook's stop-and-preserve and
 existing-checkout-reuse steps. Generated state/plan/snapshot files are
 owner-only (`umask 077`) and git-ignored — plaintext with restricted
 permissions, not encrypted.
+
+## Start, check, and stop
+
+Run all commands from this repository's root. Docker Desktop must be running
+with at least 16 GiB allocated for the full profile's three k3d nodes. Required
+host tools: Docker Compose, k3d, kubectl, Helm 3, Python 3, openssl, curl, nc,
+and lsof. Airflow bootstrap uses `/opt/homebrew/opt/helm@3/bin/helm` by default;
+set `HELM` to the Helm 3 executable if installed elsewhere. Keep the pipeline
+checkout at `../poc_airflow`, or set `POC_AIRFLOW_DIR`; its runtime Dockerfile,
+DAGs, and generated `data/source_a/` fixtures are bootstrap inputs.
+
+For first setup, copy `local/.env.example` to `local/.env` **only if the file
+does not already exist**, then fill these inputs:
+
+| Input | Where it comes from / purpose |
+|---|---|
+| `LOCALSTACK_AUTH_TOKEN` | Your LocalStack Pro account token; this repository runs the Pro image. It is not an AWS credential or a DataHub password. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Local database values you choose at first initialization. Changing the file later does not change an existing database password. |
+| `DATAHUB_SYSTEM_CLIENT_SECRET` | Generate locally with `openssl rand -base64 32` and keep the value. It is an internal DataHub service secret, **not a UI login or purchased license key**. |
+
+Keep `local/.env`, generated credentials, and runtime files out of Git.
+
+```sh
+make up
+```
+
+This starts the full profile, bootstraps/reconciles services, runs the GitOps
+acceptance test, and opens all seven UI endpoints below in the background.
+It can rebuild/import the Airflow image, restart workloads, and trigger a DAG;
+it is more than a lightweight container resume. Wait for successful completion
+and the endpoint readiness output. No individual port-forward terminals are needed.
+
+| Command | Effect |
+|---|---|
+| `make up` / `make full-up` | Same full startup workflow, including acceptance and UI exposure. |
+| `make core-up` | Smaller development profile: LocalStack, PostgreSQL, data cluster, Airflow, and Compose Trino. Does not tear down a previously started management cluster. |
+| `make ui-up` | Restore all full-profile UI forwards on an already-running system; no deployment or DAG run. |
+| `make ui-check` | Check managed UI ownership/HTTP responses, LocalStack HTTP, and PostgreSQL TCP. |
+| `make ui-down` | Stop only managed host UI forwards; services keep running. |
+| `make down` | Stop forwards, Compose services, and both clusters; retain persistent data. |
+| `make validate` | Static repository/configuration checks. |
+| `make health` | Core service checks; includes a temporary Kubernetes network-check pod. |
+| `make gitops-check` | Full acceptance: Argo state, a DAG run, Trino data, logs, and a temporary Trino selector change to test self-heal. |
+| `make ui-test` | Live lifecycle regression test; briefly closes UIs, then restores them. |
+| `make reset` | **Destructive:** requires typed confirmation; deletes both clusters and local database/object-storage volumes. |
+
+Normal shutdown preserves LocalStack objects, PostgreSQL data, and cluster
+secrets. Do not reset merely to reopen a UI or change Docker memory allocation.
+See [state persistence](docs/ADR/0006-persist-localstack-state.md) and
+[managed UI lifecycle](docs/ADR/0007-manage-local-ui-lifecycle.md).
+
+## Service map and endpoints
+
+After `make up`, open these URLs on the same computer running Docker.
+Core mode exposes only the core services.
+
+| Area | Service | Runs in | Host endpoint | Login |
+|---|---|---|---|---|
+| Data Platform | Airflow | `qt-data / airflow` | [Airflow](http://localhost:8082) | [Airflow account](#airflow) |
+| Data Platform | Trino | Full: `qt-data / trino`; core: Compose | [Trino](http://localhost:8081) | Username such as `admin`; no password authentication configured locally. |
+| Data Platform | DataHub | `qt-data / datahub`, full only | [DataHub](http://localhost:9002) | [DataHub account](#datahub) |
+| Shared infrastructure | LocalStack S3/Glue/CloudWatch APIs | Compose | `http://localhost:4566` | Emulator API credentials `test/test`; no application UI here. |
+| Shared infrastructure | PostgreSQL | Compose | `localhost:5433` (TCP) | [Database credentials](#postgresql-and-localstack) |
+| Infrastructure / GitOps | Argo CD | `qt-management / argocd` | [Argo CD](http://localhost:8083) | [Argo admin Secret](#argo-cd) |
+| Logs / monitoring | Grafana | `qt-management / monitoring` | [Grafana](http://localhost:3000) | [Grafana admin Secret](#grafana) |
+| Logs / monitoring | Prometheus, management | `qt-management / monitoring` | [Management metrics](http://localhost:9090) | No login configured locally. |
+| Logs / monitoring | Prometheus, data | `qt-data / monitoring` | [Data metrics](http://localhost:9091) | No login configured locally. |
+| Logs / monitoring | Loki | `qt-management / monitoring` | [Grafana Explore](http://localhost:3000/explore), datasource `loki` | Uses the Grafana login; no separate Loki UI. |
+| Logs / monitoring | Fluent Bit | Both clusters, `monitoring` | Kubernetes logs / commands below | No browser login. |
+| Internal dependency | OpenSearch | `qt-data / datahub` | No host endpoint; backs DataHub search. | Not a user-facing entry point. |
+| Internal monitoring | Alertmanager | Both clusters, `monitoring` | No host endpoint | Default no-op notification receiver; external notifications are not configured. |
+
+Full startup switches port 8081 from Compose Trino to Kubernetes Trino
+automatically. Managed forwards bind to loopback. Compose currently publishes
+4566/5433 (and core Trino 8081) on host interfaces; this local lab is not hardened
+for public exposure.
+
+## Login accounts and credential retrieval
+
+Run these commands locally; they intentionally display credentials in your
+terminal. Do not paste their output into Git, issues, or shared logs.
+Base64 decoding reads a Secret; it does not change the password.
+
+### Airflow
+
+Initial local account: **username `admin`, password `admin`**.
+This comes from the Airflow Helm chart's `createUserJob.defaultUser`, verified
+against the installed release. To read its configured bootstrap credentials:
+
+```sh
+helm --kube-context k3d-qt-data -n airflow get values airflow --all -o json |
+  python3 -c 'import json,sys; u=json.load(sys.stdin)["createUserJob"]["defaultUser"]; print("username:",u["username"]); print("bootstrap password:",u["password"])'
+```
+
+List actual user accounts:
+
+```sh
+kubectl --context k3d-qt-data -n airflow exec deployment/airflow-scheduler -c scheduler -- airflow users list
+```
+
+If someone changed the password, Helm still shows the bootstrap value, not
+the current password. Airflow stores a password hash, so the current plaintext
+cannot be retrieved. To deliberately reset it, run this interactive command
+and enter a new password when prompted:
+
+```sh
+kubectl --context k3d-qt-data -n airflow exec -it deployment/airflow-scheduler -c scheduler -- airflow users reset-password --username admin
+```
+
+The `airflow-local-keys` Secret contains API/JWT/Fernet keys, not this login
+password. Startup preserves those keys across normal restarts.
+
+### DataHub
+
+The current bundled local account is **username `datahub`, password `datahub`**.
+The frontend's JAAS configuration reads a custom properties file first, then
+the bundled properties file. Inspect the actual login sources:
+
+```sh
+kubectl --context k3d-qt-data -n datahub exec deployment/datahub-datahub-frontend -- sh -c '
+  if test -f /etc/datahub/plugins/frontend/auth/user.props; then
+    echo "Custom login entries:"
+    cat /etc/datahub/plugins/frontend/auth/user.props
+  fi
+  echo "Bundled login entries:"
+  cat /datahub-frontend/conf/user.props
+'
+```
+
+The current deployment has no custom login file. These frontend credentials
+are distinct from `datahub-auth-secrets` (system client/token keys) and
+`datahub-postgres` (database credentials). None is a DataHub license key.
+DataHub GMS authentication is disabled in this local configuration; that does
+not remove the frontend sign-in page.
+
+### Argo CD
+
+Username: **`admin`**. Retrieve the initial password:
+
+```sh
+kubectl --context k3d-qt-management -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 --decode
+echo
+```
+
+Open [Argo CD](http://localhost:8083) using **HTTP**; the local Helm values set
+`server.insecure: true`. The initial Secret exists in the verified setup.
+If it was deleted or the account password was changed, this command cannot
+recover the current password; use the current administrator credential or a
+deliberate account-recovery procedure. Do not reset the cluster for a login issue.
+
+### Grafana
+
+Read both values from the persistent admin Secret:
+
+```sh
+kubectl --context k3d-qt-management -n monitoring get secret observability-grafana-admin -o jsonpath='{.data.admin-user}' | base64 --decode
+echo
+kubectl --context k3d-qt-management -n monitoring get secret observability-grafana-admin -o jsonpath='{.data.admin-password}' | base64 --decode
+echo
+```
+
+Startup creates this Secret once (initial username `admin`) and preserves it.
+If the password was subsequently changed inside Grafana, use that current
+password; the provisioning Secret may still contain the initial value.
+
+### PostgreSQL and LocalStack
+
+For a host database client, use host `localhost`, port `5433`, and the
+`POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` values in your local
+`local/.env`. To open psql without copying the password into a command:
+
+```sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec postgres sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+DataHub's separate database/role are `datahub`. If you specifically need its
+database password, retrieve the dedicated Secret (not the DataHub UI password):
+
+```sh
+kubectl --context k3d-qt-data -n datahub get secret datahub-postgres -o jsonpath='{.data.password}' | base64 --decode
+echo
+```
+
+Use `awslocal` inside LocalStack for S3/Glue/log APIs; it already targets the
+emulator. Host AWS clients use endpoint `http://localhost:4566`, region
+`us-east-1`, access key `test`, and secret key `test`.
+`LOCALSTACK_AUTH_TOKEN` is the Pro runtime token, not either of those API keys.
+
+## Data Platform operations
+
+All Kubernetes examples pin the context explicitly; they do not depend on
+whatever context another script selected.
+
+```sh
+kubectl --context k3d-qt-data -n airflow get deployments,pods,services
+kubectl --context k3d-qt-data -n trino get deployments,pods,services
+kubectl --context k3d-qt-data -n datahub get deployments,statefulsets,pods,jobs,services
+```
+
+In Airflow, open `retail_iceberg_etl` to inspect runs, task states, and task logs.
+List its runs from the CLI:
+
+```sh
+kubectl --context k3d-qt-data -n airflow exec deployment/airflow-scheduler -c scheduler -- airflow dags list-runs retail_iceberg_etl
+```
+
+Query the full-profile Iceberg table through Trino (read-only):
+
+```sh
+kubectl --context k3d-qt-data -n trino exec deployment/trino -- trino --execute 'SELECT count(*) FROM iceberg.gold.daily_sales'
+```
+
+In core mode, use the Compose Trino container instead:
+
+```sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec trino trino --execute 'SELECT 1'
+```
+
+Inspect emulator storage and Glue catalog:
+
+```sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec localstack awslocal s3 ls s3://airflow-lab/
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec localstack awslocal glue get-databases
+```
+
+In DataHub, search for `daily_sales` and inspect metadata/lineage. DataHub is
+the discovery catalog; Iceberg's authoritative table catalog is PostgreSQL
+JDBC. Trino metadata ingestion is a GitOps-managed job; Airflow publishes
+OpenLineage to GMS. Managed ingestion scheduling, actions, and CDC are disabled.
+See [DataHub architecture](docs/ADR/0003-local-datahub-pgqueue-catalog.md).
+
+## Infrastructure and Argo CD
+
+### Cluster and repository ownership
+
+| Context / location | Responsibility | Relevant namespaces |
+|---|---|---|
+| `k3d-qt-data` | Data workloads, metadata/search, data-cluster monitoring | `airflow`, `trino`, `datahub`, `monitoring` |
+| `k3d-qt-management` | Argo CD, Grafana, Loki, management-cluster monitoring | `argocd`, `monitoring` |
+| Docker Compose | LocalStack, PostgreSQL, local read-only Git server; Trino in core mode | Not Kubernetes namespaces |
+
+```sh
+kubectl config get-contexts
+kubectl --context k3d-qt-data get nodes
+kubectl --context k3d-qt-management get nodes
+kubectl --context k3d-qt-management -n argocd get pods
+```
+
+Argo CD is installed by Helm in `scripts/full-up.sh`; it does not manage its
+own installation. Bootstrap also registers the data cluster and provisions
+runtime secrets. Application definitions are in
+[`applications.yaml`](gitops/dev/bootstrap/applications.yaml), and permissions
+are in [`projects.yaml`](gitops/dev/bootstrap/projects.yaml).
+
+| Argo applications | What they manage |
+|---|---|
+| `airflow`, `trino` | Orchestration and SQL workloads in the data cluster |
+| `datahub-prerequisites`, `datahub`, `datahub-ingestion` | Search, metadata services, and ingestion job |
+| `observability-data`, `observability-management` | Per-cluster metrics/alerts; management Grafana |
+| `fluent-bit-data`, `fluent-bit-management`, `loki` | Log collection and query storage |
+| `observability-dashboards`, `observability-exporters` | Dashboard configuration and PostgreSQL exporter |
+
+### Inspect and use Argo CD
+
+1. Open [Argo CD](http://localhost:8083) and sign in using the Secret above.
+2. In **Applications**, expect all 12 applications to show **Synced** and **Healthy**.
+3. Open an application such as `trino`. Inspect its resource tree, events,
+   desired/live manifests, and diff before deciding whether a change is needed.
+4. Use **Refresh** to re-read desired/live state. **Sync** applies the desired
+   revision; it is an operation, not a status refresh. Dev applications have
+   automated sync, self-heal, and prune enabled, so removals in Git can delete
+   managed resources.
+
+Equivalent status checks need only kubectl; installing the Argo CLI is optional:
+
+```sh
+kubectl --context k3d-qt-management -n argocd get applications -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status
+kubectl --context k3d-qt-management -n argocd describe application trino
+kubectl --context k3d-qt-management -n argocd get application trino -o yaml
+kubectl --context k3d-qt-management -n argocd wait application/trino --for=jsonpath='{.status.sync.status}'=Synced --timeout=120s
+kubectl --context k3d-qt-management -n argocd wait application/trino --for=jsonpath='{.status.health.status}'=Healthy --timeout=120s
+```
+
+To explicitly request a hard refresh of one application:
+
+```sh
+kubectl --context k3d-qt-management -n argocd annotate application trino argocd.argoproj.io/refresh=hard --overwrite
+```
+
+### How a local configuration change reaches the cluster
+
+Argo reads **committed revisions on the local `dev` branch** through
+`git://git-server/infra_qt_data`. Helm charts come from their declared chart
+repositories. Saving a file or committing only to another branch does not
+change the `dev` revision Argo is watching.
+
+Review and validate a change, then commit/merge it into local `dev` when you
+intend to deploy it. Automatic sync picks it up; Refresh can request a new
+comparison. No GitHub push is required for this local Git server. Application
+and AppProject bootstrap manifests themselves are applied by `make up`;
+there is no Argo root application watching them. Run startup to apply changes
+to those bootstrap definitions.
+
+Check the source revision without changing it:
+
+```sh
+git rev-parse dev
+kubectl --context k3d-qt-management -n argocd get application trino -o jsonpath='{.status.sync.revision}'
+echo
+```
+
+Do not use ad hoc kubectl edits as permanent configuration for Argo-managed
+resources: self-heal may revert them. Roll back workload configuration by
+reverting the relevant Git change on the watched branch and letting Argo sync.
+Review a revert before committing because auto-prune is enabled.
+
+## Logs and monitoring
+
+### Grafana, Prometheus, and Loki
+
+Sign in to Grafana and open the provisioned **Platform health** dashboard.
+Use datasource `management-prometheus` for management metrics and
+`data-prometheus` for data-cluster metrics. The two direct Prometheus UIs are
+useful for query/target inspection; Grafana is the shared dashboard.
+
+For a failed Airflow task, open **Explore**, select datasource `loki`, choose a
+time range containing the failed run, and execute:
+
+```logql
+{cluster="qt-data", namespace="airflow"} |= "Task failed with exception"
+```
+
+Broaden to `{cluster="qt-data", namespace="airflow"}` if the exact message is
+absent. Filter by the returned `pod` and `container` labels to isolate a task:
+KubernetesExecutor task pods are named `<dag>-<task>-<suffix>` with container
+`base`, so `{cluster="qt-data", namespace="airflow", container="base"}` selects
+task logs, and a run id (for example `|= "local-failed-1791020053"`) narrows
+the lookup to one run. `make gitops-check` proves this lookup end to end: it
+fails a real `retail_iceberg_etl` task (`validate_with_trino`, by drifting the
+Trino Service selector with Argo auto-sync paused on that application, then
+restored) and queries Loki for that run's failure. Manual equivalent: pause
+auto-sync, drift the Service, `airflow dags trigger`, run the LogQL above,
+then restore auto-sync.
+An empty query result outside the run's time range does not prove logging is broken.
+
+### Direct Kubernetes logs
+
+```sh
+kubectl --context k3d-qt-data -n airflow logs deployment/airflow-scheduler -c scheduler --tail=100
+kubectl --context k3d-qt-data -n datahub logs deployment/datahub-datahub-gms --tail=100
+kubectl --context k3d-qt-management -n argocd logs deployment/argocd-repo-server --tail=100
+make fluent-bit-data-logs
+```
+
+Streaming commands keep running until Ctrl-C. Run `make fluent-bit-management-logs`
+separately for the management collector. For a failing individual pod, use its
+actual name from `kubectl get pods`; add `--previous` to read the last terminated
+container instance when available.
+
+### LocalStack CloudWatch Logs
+
+Fluent Bit sends logs to both Loki and the LocalStack CloudWatch Logs emulator.
+The four log groups are:
+
+- `/qt-data/qt-data/workloads`
+- `/qt-data/qt-data/platform`
+- `/qt-data/qt-management/workloads`
+- `/qt-data/qt-management/platform`
+
+```sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec localstack awslocal logs describe-log-groups
+make cloudwatch-logs
+```
+
+The default stream is data-cluster workloads. For a different group:
+
+```sh
+LOG_GROUP=/qt-data/qt-management/platform make cloudwatch-logs
+```
+
+Airflow also enables remote task logs under `s3://airflow-lab/airflow-logs`.
+These are distinct from the Fluent Bit container logs searchable in Loki.
+CloudWatch retention is seven days locally. Alertmanager's notification receiver
+remains unconfigured; a dashboard alert does not imply an email or chat was sent.
+See [observability](docs/ADR/0004-local-observability-topology.md) and
+[local log search](docs/ADR/0005-local-loki-log-search.md).
+
+## Troubleshooting and verification
+
+| Symptom | First action |
+|---|---|
+| Browser connection refused | Run `make ui-check`, then `make ui-up` if the full cluster is already running. Inspect `local/.runtime/<service>.log`. |
+| Port already occupied | Inspect `lsof -nP -iTCP:8082 -sTCP:LISTEN` (replace the port). Stop the specific old forward/application; startup will not kill unrelated processes. |
+| Login rejected | Use the credential section for that service. Internal service tokens are not UI passwords; initial credentials may differ after a password change. |
+| Argo OutOfSync / Degraded | Inspect the application diff/events and target-namespace pods. Verify the watched `dev` commit and repository-server logs. |
+| Pod Pending / restart failures | Inspect nodes, pod events, and Docker resources using the commands below. Old completed/evicted pods alone do not describe the current deployment's health. |
+| No failed-task logs | Widen Explore's time range, check the `loki` datasource and labels, then check Fluent Bit logs. |
+| Iceberg metadata references missing S3 files | Check persistent LocalStack state before writing more data. Reset deletes the lab; it is not a password or port-forward recovery step. |
+
+```sh
+kubectl --context k3d-qt-data get pods -A
+kubectl --context k3d-qt-data get events -A --sort-by=.lastTimestamp
+kubectl --context k3d-qt-management get pods -A
+kubectl --context k3d-qt-management get events -A --sort-by=.lastTimestamp
+make validate
+make ui-check
+```
+
+Individual `make airflow-ui`, `make grafana-ui`, `make datahub-ui`, and
+Prometheus `*-ui` targets are foreground debugging tools. Use them only after
+`make ui-down` releases the managed ports; normal startup needs none of them.
+
+For a manual Argo CD connection during troubleshooting:
+
+```sh
+make ui-down
+kubectl --context k3d-qt-management -n argocd port-forward --address 127.0.0.1 service/argocd-server 8083:80
+```
+
+Leave that terminal running and open `http://localhost:8083`. When finished,
+press Ctrl-C and run `make ui-up` to restore every managed UI endpoint.
+
+### Local verification status
+
+**Local verified 2026-10-03 — full profile (`make up`).** Evidence: five
+consecutive `make gitops-check` runs exited 0 (Argo apps Synced/Healthy,
+`retail_iceberg_etl` run succeeded, `iceberg.gold.daily_sales` non-empty, Loki
+and CloudWatch log delivery, Loki lookup of a deliberately failed task, Argo
+self-heal of Trino Service drift). This is local-emulator evidence only
+(LocalStack, k3d, Compose); it is not AWS-runtime verification. The `core`
+profile is the same stack without the management cluster, GitOps and
+observability, and was not separately re-verified on that date.
+
+Argo CD's default self-heal backoff grows 2 s, 6 s, 18 s, ... up to 300 s
+after repeated drift, which previously made `make gitops-check` fail
+intermittently. `gitops/local/argocd-values.yaml` caps it at 10 s
+(`controller.self.heal.backoff.cap.seconds`); an existing cluster needs
+`make up` (or the `helm upgrade` in `scripts/full-up.sh`) to pick that up.
+
+### Recovery after a restart or reset
+
+- `make reset` deletes the clusters and volumes. Afterwards run `make up`; it
+  recreates the CloudWatch log groups with seven-day retention, redeploys
+  everything, and reruns the acceptance check. Do not hand-recreate pieces.
+- After a LocalStack-only restart or recreate, the four CloudWatch log groups
+  were observed reporting no retention policy (cause not isolated), which
+  fails the retention check in `make gitops-check`. Re-apply the policy:
+
+```sh
+for g in /qt-data/qt-data/workloads /qt-data/qt-data/platform /qt-data/qt-management/workloads /qt-data/qt-management/platform; do
+  docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs put-retention-policy --log-group-name "$g" --retention-in-days 7
+done
+```
+
+Credential sources, context/resource names, and the Trino query were checked
+against the local deployment on 2026-09-24. Argo reported 12 Synced/Healthy
+applications and `iceberg.gold.daily_sales` contained 562 rows at that check.
+Passwords were not rotated. Only the documented local default accounts appear
+here; generated secrets and machine-specific credential values are not included.
