@@ -96,7 +96,11 @@ cat > "$tmpdir/bin/curl" <<'FAKECURL'
 #!/bin/sh
 args=""
 for a in "$@"; do args="$args $a"; done
+[ -z "${FAKE_CURL_LOG:-}" ] || printf '%s\n' "$args" >> "$FAKE_CURL_LOG"
 case "$args" in
+  *Action=GetRole*)
+    [ -z "${FAKE_ROLE_MISSING:-}" ] || exit 22
+    ;;
   *_localstack/health*)
     printf '{"services":{"s3":"running"}}\n'
     ;;
@@ -144,7 +148,8 @@ reset_fixture() {
 run_fw() {
   env HOME=$tmpdir/home TMPDIR=$tmpdir PATH="$tmpdir/bin:$PATH" \
     FAKE_DOCKER_LOG="$tmpdir/docker.log" FAKE_STS_ACCOUNT="${FAKE_STS_ACCOUNT:-}" \
-    FAKE_STATE_PULL="${FAKE_STATE_PULL:-}" sh "$FW" "$R" "$@"
+    FAKE_STATE_PULL="${FAKE_STATE_PULL:-}" FAKE_CURL_LOG="${FAKE_CURL_LOG:-}" \
+    FAKE_ROLE_MISSING="${FAKE_ROLE_MISSING:-}" sh "$FW" "$R" "$@"
 }
 # Same, but with a custom environment: run_env <VAR=val...> -- <action> ...
 FWENV_HOME=HOME=$tmpdir/home
@@ -609,6 +614,49 @@ suite() {
     && grep -Eq '^[[:space:]]*tf validate' "$WRAPPER" \
     && ok "no host credential probing; validate takes no var file" \
     || not_ok "no host credential probing; validate takes no var file"
+
+  if [ "$R" = data-platform ]; then
+    # The provider endpoints, the wrapper's saved-plan allowlist and the
+    # LocalStack SERVICES list must stay in step (EKS added in task #14).
+    ep_list=$(sed -n '/^  endpoints {/,/^  }/p' "$S/provider_override.tf.example" \
+      | sed -n 's/^[[:space:]]*\([a-z0-9]*\)[[:space:]]*=.*/\1/p' | tr '\n' ' ')
+    [ "$ep_list" = "ec2 eks iam kms s3 secretsmanager sts " ] \
+      && grep -qF "ENDPOINTS='[\"ec2\",\"eks\",\"iam\",\"kms\",\"s3\",\"secretsmanager\",\"sts\"]'" "$WRAPPER" \
+      && ok "data-platform provider endpoints and wrapper allowlist match (seven, incl. eks)" \
+      || not_ok "data-platform provider endpoints and wrapper allowlist match (got: $ep_list)"
+    grep -q 'SERVICES: .*,eks$' "$REPO_ROOT/local/compose.yaml" \
+      && ok "LocalStack SERVICES includes eks" \
+      || not_ok "LocalStack SERVICES includes eks"
+    # The local admin role ensure step: idempotent, LocalStack host endpoint
+    # only, fixed account only.
+    reset_fixture
+    : > "$tmpdir/curl.log"
+    if FAKE_CURL_LOG="$tmpdir/curl.log" run_fw plan-check >/dev/null 2>&1 \
+      && grep -q 'Action=GetRole.*RoleName=qt-data-local-admin' "$tmpdir/curl.log" \
+      && ! grep -q 'Action=CreateRole' "$tmpdir/curl.log"; then
+      ok "existing admin role is a no-op (GetRole only)"
+    else
+      not_ok "existing admin role is a no-op (GetRole only)"
+    fi
+    reset_fixture
+    : > "$tmpdir/curl.log"
+    if FAKE_ROLE_MISSING=1 FAKE_CURL_LOG="$tmpdir/curl.log" run_fw plan-check >/dev/null 2>&1 \
+      && grep -q 'Action=CreateRole.*RoleName=qt-data-local-admin' "$tmpdir/curl.log" \
+      && ! grep 'Action=' "$tmpdir/curl.log" | grep -v 'http://localhost:4566/' | grep -q 'Action=\(Get\|Create\)Role'; then
+      ok "missing admin role is created through the LocalStack endpoint only"
+    else
+      not_ok "missing admin role is created through the LocalStack endpoint only"
+    fi
+    reset_fixture
+    cp "$D/local.tfvars.example" "$D/local.tfvars"
+    sed -i.bak 's|role/qt-data-local-admin|role/x|; s|iam::000000000000:role|iam::123456789012:role|' "$D/local.tfvars"
+    rm -f "$D/local.tfvars.bak"
+    reject_case "admin_role_arn outside the local account rejected" \
+      "admin_role_arn must be arn:aws:iam::000000000000:role/" run_fw plan-check
+    grep -q '^enable_node_launch_template *= false$' "$S/local.tfvars.example" \
+      && ok "local.tfvars.example keeps enable_node_launch_template false (emulator limitation)" \
+      || not_ok "local.tfvars.example keeps enable_node_launch_template false (emulator limitation)"
+  fi
 
   printf '== %s: %d cases passed\n' "$R" "$((count_pass - before))"
 }

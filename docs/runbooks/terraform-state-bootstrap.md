@@ -198,6 +198,43 @@ unchanged. A first-apply DNS failure on the S3 Control account prefix
 (`000000000000.localstack`) was fixed by the compose network alias. This is
 LocalStack evidence only — **not** real-AWS runtime verification.
 
+### After a LocalStack container recreate
+
+Recreating the `localstack` container (for example after changing `SERVICES`)
+keeps S3, Secrets Manager, Glue and IAM state (persistence is on), but was
+observed to drop the foundation CloudWatch log group `/qt-data/dev/foundation`.
+The next `terraform-foundation-local-plan-check` then shows drift (the log
+group and `aws_flow_log` replacement), and the wrapper rejects the delete
+action, so apply cannot repair it. Recreate the group with the same settings
+(this talks only to the LocalStack endpoint; the key ARN is looked up through
+the foundation key alias):
+
+```sh
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1 AWS_ENDPOINT_URL=http://localhost:4566
+K=$(aws kms describe-key --key-id alias/qt-data-dev-foundation --query KeyMetadata.Arn --output text)
+aws logs create-log-group --log-group-name /qt-data/dev/foundation --kms-key-id "$K" \
+  --tags Name=/qt-data/dev/foundation,classification=confidential,environment=dev,owner=platform-owner,project=qt-data
+aws logs put-retention-policy --log-group-name /qt-data/dev/foundation --retention-in-days 30
+```
+
+Confirm with `make terraform-local-plan-check`,
+`make terraform-foundation-local-plan-check` and
+`make terraform-data-platform-local-plan-check`; each must report no changes.
+The four Fluent Bit log groups may also lose their seven-day retention; see
+the README recovery section. The data-platform wrapper recreates its dummy EKS
+admin role in LocalStack IAM automatically.
+
+If the emulated EKS cluster hangs in `CREATING` and then fails after a
+recreate (a stale `qt-data-dev-data-*` k3d server survived), stop LocalStack,
+delete that k3d cluster, and start LocalStack again; it restores the cluster
+in about a minute:
+
+```sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml stop localstack
+k3d cluster list --no-headers | awk '$1 ~ /^qt-data-dev-data-/ {print $1}' | xargs -n1 k3d cluster delete
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml up -d --wait --no-deps localstack
+```
+
 ## FUTURE — AWS bootstrap and migration (unapplied, separately authorized)
 
 The procedure below was written for a real AWS account. It has never been

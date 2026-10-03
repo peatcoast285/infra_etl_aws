@@ -103,3 +103,52 @@ variable "alarm_action_arns" {
   description = "Optional notification targets for the connection-usage alarm. Alert-channel customization is deferred, so the default is none."
   default     = []
 }
+
+variable "admin_cidrs" {
+  type        = list(string)
+  description = "IPv4 CIDR blocks allowed to reach the public EKS API endpoint. Required and non-empty; 0.0.0.0/0 (any /0) is never allowed."
+
+  validation {
+    condition = (
+      length(var.admin_cidrs) > 0 &&
+      alltrue([for c in var.admin_cidrs : can(cidrnetmask(c)) && !endswith(c, "/0")])
+    )
+    error_message = "admin_cidrs must be a non-empty list of IPv4 CIDRs and must never contain 0.0.0.0/0."
+  }
+}
+
+variable "admin_role_arn" {
+  type        = string
+  description = "IAM role ARN that receives the EKS cluster-admin access entry (cluster scope). Required."
+
+  validation {
+    condition     = can(regex("^arn:aws:iam::[0-9]{12}:role/.+", var.admin_role_arn))
+    error_message = "admin_role_arn must be an IAM role ARN."
+  }
+}
+
+variable "prod_account_id" {
+  type        = string
+  description = "Twelve-digit AWS account ID of prod. Used only by the environment/account guard on the EKS cluster (dev requires account_id != prod_account_id, prod requires equality); never sent to any API. Local phase: a different dummy value than the LocalStack account."
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.prod_account_id))
+    error_message = "prod_account_id must be a twelve-digit AWS account ID."
+  }
+}
+
+variable "enable_node_launch_template" {
+  type        = bool
+  description = "Explicit emulator-capability flag, same pattern as enable_rds_api: the IMDSv2 (hop limit 1) node-group launch template is created and attached only when true. LocalStack does not support node-group launch templates, so only local.tfvars.example sets it false; mocked tests prove the dev and prod values with it true."
+  default     = true
+}
+
+variable "system_node_scaling" {
+  type = object({
+    min     = number
+    desired = number
+    max     = number
+  })
+  description = "Local substitute for the specification's per-environment system node-group scaling in locals.tf (RAM-limited local Docker). Leave null everywhere else."
+  default     = null
+}

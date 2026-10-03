@@ -1,0 +1,13 @@
+# AWS-ONLY StorageClass for the dev EKS data cluster (EBS CSI). The local k3d
+# clusters use the native local-path class as the substitute and never apply
+# this file. Not wired into Argo CD yet.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete

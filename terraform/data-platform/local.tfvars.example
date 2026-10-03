@@ -24,3 +24,17 @@ enable_exporter_role              = true
 data_cluster_security_group_id    = "sg-00000000000000001"
 glue_connection_security_group_id = "sg-00000000000000002"
 bootstrap_security_group_id       = "sg-00000000000000003"
+
+# EKS (task #14). LocalStack emulates EKS but not node-group launch templates,
+# so the IMDS template flag stays false here. system_node_scaling is a LOCAL
+# SUBSTITUTE for the specification's dev scaling (min 1 / desired 2 / max 3):
+# one node keeps the local Docker RAM budget. admin_cidrs and admin_role_arn
+# are dummy documentation values. prod_account_id is a dummy different from
+# the LocalStack account so the dev environment/account guard passes; it is
+# only compared locally, never sent to any API. The wrapper creates the dummy
+# admin_role_arn role in LocalStack IAM automatically (idempotent).
+enable_node_launch_template = false
+system_node_scaling         = { min = 1, desired = 1, max = 1 }
+admin_cidrs                 = ["203.0.113.0/24"]
+admin_role_arn              = "arn:aws:iam::000000000000:role/qt-data-local-admin"
+prod_account_id             = "111111111111"

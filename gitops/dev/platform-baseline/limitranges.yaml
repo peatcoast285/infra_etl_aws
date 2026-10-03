@@ -1,0 +1,51 @@
+# Per-namespace default requests for containers that declare none, so every
+# pod is schedulable with a known footprint. No default limit is set: a
+# defaulted memory limit would also cap containers that set requests but rely
+# on having no limit (for example JVM heaps), so limits stay chart-owned.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resources
+  namespace: airflow
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resources
+  namespace: trino
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resources
+  namespace: datahub
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resources
+  namespace: monitoring
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi

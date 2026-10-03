@@ -22,14 +22,19 @@ services:
       # (task #12: VPC/NAT/routing, CloudTrail, ECR APIs); AWS Budgets is
       # unsupported by this emulator version and is disabled via the
       # foundation root's explicit capability flag, not a SERVICES entry.
+      # eks added for the LocalStack-only data-platform EKS cluster (task #14).
       # All pre-existing services, the auth token, persistence, the fixed
       # account-prefixed S3Control alias and the localstack-data volume
       # are unchanged.
-      SERVICES: s3,glue,secretsmanager,kms,sts,logs,iam,s3control,ec2,cloudtrail,ecr
+      SERVICES: s3,glue,secretsmanager,kms,sts,logs,iam,s3control,ec2,cloudtrail,ecr,eks
       AWS_DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
       PERSISTENCE: "1"
+      # LocalStack EKS (task #14) attaches this container to a second k3d
+      # network; containers LocalStack spawns (Glue jobs) must keep joining
+      # the qt-data network, where PostgreSQL and the host aliases live.
+      MAIN_DOCKER_NETWORK: qt-data
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:4566/_localstack/health"]
       interval: 5s

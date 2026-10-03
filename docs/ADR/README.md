@@ -19,3 +19,4 @@ decision is superseded; do not rewrite its original rationale.
 - [0009 — Accept the Terraform bootstrap on LocalStack only](0009-local-terraform-acceptance.md)
 - [0010 — Accept the Terraform foundation root on LocalStack only](0010-local-foundation-acceptance.md)
 - [0011 — Accept the PostgreSQL controls on LocalStack and Compose only](0011-local-postgres-recovery-controls.md)
+- [0012 — Accept the local EKS definition and namespace baseline](0012-local-eks-and-namespace-baseline.md)

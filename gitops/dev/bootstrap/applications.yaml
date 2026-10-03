@@ -297,3 +297,28 @@ spec:
     automated:
       prune: true
       selfHeal: true
+---
+# Sync-wave -1 runs this app before every other app (the rest are at the
+# implicit wave 0 or at waves 1-3), so the four application namespaces exist
+# with their Pod Security Admission labels, default-deny network policies,
+# LimitRanges and PodDisruptionBudgets before any workload is deployed.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-baseline
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform-baseline
+  source:
+    repoURL: git://git-server/infra_qt_data
+    targetRevision: dev
+    path: gitops/dev/platform-baseline
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

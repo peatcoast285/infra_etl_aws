@@ -16,14 +16,26 @@
 # gated-off applies never share root test state (prevent_destroy on the RDS
 # instance would otherwise reject the gated-off run's destroy).
 #
-# Expected: 7 runs — dev and prod mocked applies with enable_rds_api = true,
-# one gated-off apply (the LocalStack shape: secrets only, no RDS), and four
-# negative variable-validation plans.
+# Task #14 adds the EKS data cluster: dev and prod EKS contract plans, the
+# launch-template-off LocalStack shape (asserted inside local_shape), and
+# negative plans for the admin CIDR validation and the dev/prod account guard.
+# Every apply run also creates the EKS resources under the mock; the prod
+# runs therefore set prod_account_id equal to account_id.
+#
+# Expected: 14 runs — dev and prod mocked RDS applies, one gated-off apply
+# (the LocalStack shape: secrets only, no RDS), two EKS contract plans, the
+# exporter-role plan, and eight negative plans (variable validation and the
+# account guard).
 
 mock_provider "aws" {
   mock_resource "aws_iam_role" {
     defaults = {
       arn = "arn:aws:iam::000000000000:role/mock-rds-monitoring"
+    }
+  }
+  mock_resource "aws_launch_template" {
+    defaults = {
+      id = "lt-0123456789abcdef0"
     }
   }
   mock_resource "aws_secretsmanager_secret" {
@@ -53,6 +65,13 @@ variables {
   data_cluster_security_group_id    = "sg-00000000000000001"
   glue_connection_security_group_id = "sg-00000000000000002"
   bootstrap_security_group_id       = "sg-00000000000000003"
+  admin_cidrs                       = ["203.0.113.0/24"]
+  admin_role_arn                    = "arn:aws:iam::000000000000:role/fixture-admin"
+  prod_account_id                   = "111111111111"
+  # Explicit so the wrapper's -var-file=local.tfvars (launch template off,
+  # one local node) never leaks into the dev/prod contract runs.
+  enable_node_launch_template = true
+  system_node_scaling         = null
 }
 
 run "dev_rds_contract" {
@@ -163,8 +182,9 @@ run "prod_rds_contract" {
   state_key = "prod_rds"
 
   variables {
-    environment    = "prod"
-    enable_rds_api = true
+    environment     = "prod"
+    enable_rds_api  = true
+    prod_account_id = "000000000000"
   }
 
   # Specification: db.r7g.large, gp3 100 GiB -> 1 TiB, Multi-AZ, 35-day
@@ -216,9 +236,24 @@ run "local_shape_secrets_only" {
   state_key = "local_shape"
 
   variables {
-    environment          = "dev"
-    enable_rds_api       = false
-    enable_exporter_role = true
+    environment                 = "dev"
+    enable_rds_api              = false
+    enable_exporter_role        = true
+    enable_node_launch_template = false
+    system_node_scaling         = { min = 1, desired = 1, max = 1 }
+  }
+
+  # LocalStack EKS: no launch template (emulator limitation) and the
+  # local one-node substitute for the dev scaling.
+  assert {
+    condition = (
+      length(aws_launch_template.eks_node) == 0 &&
+      length(aws_eks_node_group.system.launch_template) == 0 &&
+      aws_eks_node_group.system.scaling_config[0].min_size == 1 &&
+      aws_eks_node_group.system.scaling_config[0].desired_size == 1 &&
+      aws_eks_node_group.system.scaling_config[0].max_size == 1
+    )
+    error_message = "enable_node_launch_template = false must create no launch template; system_node_scaling overrides the node counts."
   }
 
   assert {
@@ -257,6 +292,116 @@ run "local_shape_secrets_only" {
       jsondecode(aws_secretsmanager_secret_version.app["airflow"].secret_string).password == random_password.app["airflow"].result
     )
     error_message = "Each secret carries its role username, its own database, and the generated password."
+  }
+}
+
+run "dev_eks_contract" {
+  command = plan
+
+  variables {
+    environment = "dev"
+  }
+
+  assert {
+    condition = (
+      aws_eks_cluster.main.name == "qt-data-dev-data" &&
+      aws_eks_cluster.main.version == "1.35" &&
+      aws_eks_cluster.main.access_config[0].authentication_mode == "API" &&
+      aws_eks_cluster.main.access_config[0].bootstrap_cluster_creator_admin_permissions == false &&
+      aws_eks_cluster.main.vpc_config[0].endpoint_private_access == true &&
+      aws_eks_cluster.main.vpc_config[0].endpoint_public_access == true &&
+      aws_eks_cluster.main.vpc_config[0].public_access_cidrs == toset(["203.0.113.0/24"]) &&
+      aws_eks_cluster.main.enabled_cluster_log_types == toset(["api", "audit", "authenticator"]) &&
+      aws_eks_cluster.main.encryption_config[0].provider[0].key_arn == "arn:aws:kms:us-east-1:000000000000:key/mock-foundation-key" &&
+      aws_eks_cluster.main.encryption_config[0].resources == toset(["secrets"])
+    )
+    error_message = "EKS must be 1.35, API auth mode, private+public endpoint restricted to admin_cidrs, three log types, secrets encrypted with the foundation key."
+  }
+  assert {
+    condition = (
+      aws_eks_node_group.system.node_group_name == "system" &&
+      aws_eks_node_group.system.instance_types == tolist(["m7i.large"]) &&
+      aws_eks_node_group.system.ami_type == "AL2023_x86_64_STANDARD" &&
+      aws_eks_node_group.system.scaling_config[0].min_size == 1 &&
+      aws_eks_node_group.system.scaling_config[0].desired_size == 2 &&
+      aws_eks_node_group.system.scaling_config[0].max_size == 3 &&
+      aws_eks_node_group.system.labels == tomap({ workload = "system" }) &&
+      length(aws_eks_node_group.system.taint) == 1 &&
+      one(aws_eks_node_group.system.taint).key == "workload" &&
+      one(aws_eks_node_group.system.taint).value == "system" &&
+      one(aws_eks_node_group.system.taint).effect == "NO_SCHEDULE" &&
+      aws_eks_node_group.system.subnet_ids == toset(["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"])
+    )
+    error_message = "dev system node group: m7i.large AL2023 1/2/3 in the private subnets with label and taint workload=system."
+  }
+  assert {
+    condition = (
+      length(aws_launch_template.eks_node) == 1 &&
+      aws_launch_template.eks_node[0].metadata_options[0].http_tokens == "required" &&
+      aws_launch_template.eks_node[0].metadata_options[0].http_put_response_hop_limit == 1 &&
+      length(aws_eks_node_group.system.launch_template) == 1
+    )
+    error_message = "With enable_node_launch_template = true nodes must enforce IMDSv2 with hop limit 1 through the attached launch template."
+  }
+  assert {
+    condition = (
+      aws_eks_addon.pod_identity_agent.addon_name == "eks-pod-identity-agent" &&
+      aws_eks_access_entry.admin.principal_arn == "arn:aws:iam::000000000000:role/fixture-admin" &&
+      aws_eks_access_policy_association.admin.policy_arn == "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy" &&
+      aws_eks_access_policy_association.admin.access_scope[0].type == "cluster" &&
+      aws_eks_pod_identity_association.karpenter.namespace == "kube-system" &&
+      aws_eks_pod_identity_association.karpenter.service_account == "karpenter"
+    )
+    error_message = "Pod Identity agent add-on, cluster-admin access entry and the Karpenter pod identity association are required."
+  }
+  assert {
+    condition = (
+      jsondecode(aws_iam_role.karpenter_controller.assume_role_policy).Statement[0].Principal.Service == "pods.eks.amazonaws.com" &&
+      jsondecode(aws_iam_role.karpenter_controller.assume_role_policy).Statement[0].Action == ["sts:AssumeRole", "sts:TagSession"] &&
+      toset(keys(aws_iam_role_policy_attachment.eks_node)) == toset(["AmazonEKSWorkerNodePolicy", "AmazonEKS_CNI_Policy", "AmazonEC2ContainerRegistryReadOnly"]) &&
+      aws_iam_role_policy_attachment.eks_cluster.policy_arn == "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+    )
+    error_message = "Karpenter role must trust pods.eks.amazonaws.com (AssumeRole + TagSession); node and cluster roles carry only the minimal managed policies."
+  }
+}
+
+run "prod_eks_contract" {
+  command = plan
+
+  variables {
+    environment     = "prod"
+    prod_account_id = "000000000000"
+  }
+
+  assert {
+    condition = (
+      aws_eks_cluster.main.name == "qt-data-prod-data" &&
+      aws_eks_cluster.main.version == "1.35" &&
+      aws_eks_cluster.main.access_config[0].authentication_mode == "API"
+    )
+    error_message = "prod EKS must be 1.35 with API authentication mode."
+  }
+  assert {
+    condition = (
+      aws_eks_node_group.system.instance_types == tolist(["m7i.large"]) &&
+      aws_eks_node_group.system.ami_type == "AL2023_x86_64_STANDARD" &&
+      aws_eks_node_group.system.scaling_config[0].min_size == 3 &&
+      aws_eks_node_group.system.scaling_config[0].desired_size == 3 &&
+      aws_eks_node_group.system.scaling_config[0].max_size == 5 &&
+      aws_eks_node_group.system.labels == tomap({ workload = "system" }) &&
+      one(aws_eks_node_group.system.taint).key == "workload" &&
+      one(aws_eks_node_group.system.taint).value == "system" &&
+      one(aws_eks_node_group.system.taint).effect == "NO_SCHEDULE"
+    )
+    error_message = "prod system node group: m7i.large AL2023 3/3/5 with label and taint workload=system."
+  }
+  assert {
+    condition = (
+      aws_launch_template.eks_node[0].metadata_options[0].http_tokens == "required" &&
+      aws_launch_template.eks_node[0].metadata_options[0].http_put_response_hop_limit == 1 &&
+      length(aws_eks_node_group.system.launch_template) == 1
+    )
+    error_message = "prod nodes must enforce IMDSv2 with hop limit 1 through the attached launch template."
   }
 }
 
@@ -304,4 +449,60 @@ run "empty_owner_rejected" {
   }
 
   expect_failures = [var.owner]
+}
+
+run "open_admin_cidr_rejected" {
+  command = plan
+
+  variables {
+    environment = "dev"
+    admin_cidrs = ["203.0.113.0/24", "0.0.0.0/0"]
+  }
+
+  expect_failures = [var.admin_cidrs]
+}
+
+run "empty_admin_cidrs_rejected" {
+  command = plan
+
+  variables {
+    environment = "dev"
+    admin_cidrs = []
+  }
+
+  expect_failures = [var.admin_cidrs]
+}
+
+run "malformed_admin_cidr_rejected" {
+  command = plan
+
+  variables {
+    environment = "dev"
+    admin_cidrs = ["203.0.113.0"]
+  }
+
+  expect_failures = [var.admin_cidrs]
+}
+
+# Environment/account guard, both wrong directions.
+run "dev_in_prod_account_rejected" {
+  command = plan
+
+  variables {
+    environment     = "dev"
+    prod_account_id = "000000000000"
+  }
+
+  expect_failures = [aws_eks_cluster.main]
+}
+
+run "prod_outside_prod_account_rejected" {
+  command = plan
+
+  variables {
+    environment     = "prod"
+    prod_account_id = "111111111111"
+  }
+
+  expect_failures = [aws_eks_cluster.main]
 }

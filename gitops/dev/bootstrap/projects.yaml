@@ -79,3 +79,26 @@ spec:
       kind: ClusterRole
     - group: rbac.authorization.k8s.io
       kind: ClusterRoleBinding
+---
+# platform-baseline owns the data cluster's application namespaces (Pod
+# Security Admission labels) and their NetworkPolicies, LimitRanges and PDBs.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-baseline
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_qt_data
+  destinations:
+    - namespace: airflow
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: trino
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: datahub
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: monitoring
+      server: https://k3d-qt-data-server-0:6443
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace

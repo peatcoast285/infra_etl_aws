@@ -66,7 +66,11 @@
 #   - data-platform: enable_rds_api must stay false (LocalStack has no RDS;
 #     the apply creates only generated, KMS-encrypted application secrets);
 #     reads the dev foundation state read-only through terraform_remote_state;
-#     allows the random and builtin terraform providers; four endpoints.
+#     allows the random and builtin terraform providers; seven endpoints
+#     (ec2, eks, iam, kms, s3, secretsmanager, sts). It also creates the
+#     LocalStack EKS data cluster (task #14); local.tfvars keeps
+#     enable_node_launch_template false because LocalStack cannot attach
+#     node-group launch templates.
 #
 # The native S3 lock file contention exercise and exact-version state
 # copy/recovery were verified locally as controller-owned procedures; this
@@ -126,7 +130,7 @@ case "$ROOT" in
   data-platform)
     FLAG="enable_rds_api"
     PROVIDERS='["aws","random","terraform"]'
-    ENDPOINTS='["kms","s3","secretsmanager","sts"]'
+    ENDPOINTS='["ec2","eks","iam","kms","s3","secretsmanager","sts"]'
     DELETE_OK="aws_secretsmanager_secret_version"
     ;;
   *) fail "$USAGE" ;;
@@ -517,6 +521,26 @@ verify_saved_plan() {
     || { rm -f "$PLAN_JSON_FILE"; fail "saved plan failed inspection (fixed dev identity, $FLAG disabled, exact provider set with dummy creds and all constant LocalStack endpoints required, no unexpected delete action); plan JSON removed, refusing to continue"; }
 }
 
+# data-platform: LocalStack validates the EKS access-entry principal, so the
+# dummy admin role named by local.tfvars admin_role_arn must exist in the
+# emulator's IAM first. Idempotent (no-op when GetRole succeeds); uses the same
+# unsigned curl-to-host-endpoint mechanism as the STS probe, so it can only
+# reach the pinned LocalStack endpoint (guard_endpoint) in the fixed account.
+ensure_local_admin_role() {
+  admin_arn=$(var_value admin_role_arn)
+  role_name=${admin_arn#arn:aws:iam::$LOCAL_ACCOUNT_ID:role/}
+  case "$role_name" in
+    ""|*/*|"$admin_arn") fail "local.tfvars admin_role_arn must be arn:aws:iam::$LOCAL_ACCOUNT_ID:role/<name>, got '$admin_arn'" ;;
+  esac
+  curl -fsS -o /dev/null --max-time 10 -X POST "$ENDPOINT_HOST/" \
+    -d "Action=GetRole&Version=2010-05-08&RoleName=$role_name" 2>/dev/null && return 0
+  curl -fsS -o /dev/null --max-time 10 -X POST "$ENDPOINT_HOST/" \
+    -d "Action=CreateRole&Version=2010-05-08&RoleName=$role_name" \
+    --data-urlencode "AssumeRolePolicyDocument={\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::$LOCAL_ACCOUNT_ID:root\"},\"Action\":\"sts:AssumeRole\"}]}" \
+    || fail "could not create the dummy LocalStack admin role $role_name"
+  printf 'terraform_local: created dummy LocalStack IAM role %s\n' "$role_name" >&2
+}
+
 # Common prologue for actions that talk to LocalStack. foundation and
 # data-platform first activate the empty S3 backend override (byte-copy of
 # the trusted example, only when absent) so init binds the shared backend
@@ -528,6 +552,7 @@ live() {
     materialize "$DIR/backend_override.tf" "$DIR/backend_override.tf.example"
   fi
   setup_local_config
+  if [ "$ROOT" = data-platform ]; then ensure_local_admin_role; fi
 }
 
 case "$ROOT:$action" in

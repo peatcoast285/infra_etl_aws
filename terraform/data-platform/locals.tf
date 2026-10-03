@@ -65,4 +65,14 @@ locals {
     glue-connection = var.glue_connection_security_group_id
     bootstrap       = var.bootstrap_security_group_id
   }
+
+  # EKS data cluster (specification "Kubernetes capacity and storage"):
+  # system node-group scaling per environment. var.system_node_scaling is a
+  # local-only substitute (see local.tfvars.example).
+  eks_version = "1.35"
+
+  eks_system_nodes = coalesce(var.system_node_scaling, {
+    dev  = { min = 1, desired = 2, max = 3 }
+    prod = { min = 3, desired = 3, max = 5 }
+  }[var.environment])
 }

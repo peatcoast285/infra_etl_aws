@@ -92,3 +92,28 @@ grep -q -- '--output-format TSV' scripts/checks/verify_gitops.sh
 grep -q 'prometheus-operator-crds' gitops/dev/bootstrap/applications.yaml
 grep -q 'CrashLoopBackOff' gitops/dev/observability/resources.yaml
 grep -q 'name: loki-nodeport' gitops/dev/observability/resources.yaml
+grep -q 'SERVICES: .*,eks$' local/compose.yaml
+grep -q 'ENDPOINTS=.\["ec2","eks","iam","kms","s3","secretsmanager","sts"\]' scripts/terraform_local.sh
+grep -q 'cpu: "16"' gitops/dev/karpenter/nodepool.yaml
+grep -q 'memory: 32Gi' gitops/dev/karpenter/nodepool.yaml
+grep -q 'consolidationPolicy: WhenEmptyOrUnderutilized' gitops/dev/karpenter/nodepool.yaml
+grep -q 'consolidateAfter: 5m' gitops/dev/karpenter/nodepool.yaml
+grep -q 'alias: al2023@latest' gitops/dev/karpenter/nodepool.yaml
+grep -q 'cpu: "32"' gitops/prod/karpenter/nodepool.yaml
+grep -q 'memory: 64Gi' gitops/prod/karpenter/nodepool.yaml
+grep -q 'consolidationPolicy: WhenEmpty$' gitops/prod/karpenter/nodepool.yaml
+grep -q 'consolidateAfter: 10m' gitops/prod/karpenter/nodepool.yaml
+grep -q 'alias: al2023@v[0-9]\{8\}$' gitops/prod/karpenter/nodepool.yaml
+for env in dev prod; do
+  grep -q 'expireAfter: 720h' "gitops/$env/karpenter/nodepool.yaml"
+  grep -q 'values: \["on-demand"\]' "gitops/$env/karpenter/nodepool.yaml"
+  grep -q 'values: \["amd64"\]' "gitops/$env/karpenter/nodepool.yaml"
+  grep -q 'httpTokens: required' "gitops/$env/karpenter/nodepool.yaml"
+  grep -q 'httpPutResponseHopLimit: 1' "gitops/$env/karpenter/nodepool.yaml"
+  grep -q 'encrypted: true' "gitops/$env/karpenter/nodepool.yaml"
+  grep -q 'provisioner: ebs.csi.aws.com' "gitops/$env/storage/gp3.yaml"
+  grep -q 'volumeBindingMode: WaitForFirstConsumer' "gitops/$env/storage/gp3.yaml"
+done
+grep -q 'reclaimPolicy: Delete' gitops/dev/storage/gp3.yaml
+grep -q 'reclaimPolicy: Retain' gitops/prod/storage/gp3.yaml
+grep -q 'MAIN_DOCKER_NETWORK: qt-data$' local/compose.yaml

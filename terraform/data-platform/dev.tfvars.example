@@ -18,6 +18,14 @@ data_cluster_security_group_id    = "sg-REPLACE-WITH-REAL-VALUE"
 glue_connection_security_group_id = "sg-REPLACE-WITH-REAL-VALUE"
 bootstrap_security_group_id       = "sg-REPLACE-WITH-REAL-VALUE"
 
+# EKS (task #14). Placeholder values only. system_node_scaling stays unset:
+# the specification scaling lives in locals.tf.
+# prod_account_id must be the real prod account, different from this dev account_id.
+admin_cidrs                 = ["REPLACE-WITH-ADMIN-CIDR"]
+admin_role_arn              = "arn:aws:iam::REPLACE-WITH-ACCOUNT-ID:role/REPLACE-WITH-ADMIN-ROLE"
+enable_node_launch_template = true
+
 # Placeholders: mandatory real inputs.
 # account_id = "REPLACE-WITH-REAL-ACCOUNT-ID"
 # owner      = "REPLACE-WITH-REAL-OWNER"
+# prod_account_id = "REPLACE-WITH-REAL-PROD-ACCOUNT-ID"

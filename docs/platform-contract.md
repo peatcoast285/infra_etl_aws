@@ -21,8 +21,10 @@ the only Iceberg writer, and Trino is read-only.
 
 Terraform owns cloud foundations, cluster bootstrap, Argo CD installation,
 identities, networking, storage, and Argo bootstrap objects. Argo owns
-application releases after bootstrap. Local development uses k3d instead of
-EKS and external PostgreSQL instead of RDS; it is not AWS-runtime verification.
+application releases after bootstrap. Local development runs workloads on k3d
+and uses external PostgreSQL instead of RDS. The data-platform root also
+creates a LocalStack-emulated EKS cluster (a third k3d cluster) that hosts no
+workloads. None of this is AWS-runtime verification.
 
 The local core profile is LocalStack Pro, PostgreSQL, one data k3d cluster,
 Airflow, and Trino. The full profile adds a management cluster, DataHub,
@@ -49,7 +51,8 @@ Argo applications Synced/Healthy, a successful `retail_iceberg_etl` run,
 non-empty `iceberg.gold.daily_sales`, Loki and CloudWatch log delivery, Loki
 lookup of a deliberately failed Airflow task by Kubernetes labels, and Argo
 self-heal of Trino Service drift (local Argo self-heal backoff capped at 10 s
-in `gitops/local/argocd-values.yaml`). This is local-emulator verification
+in `gitops/local/argocd-values.yaml`; an existing cluster needs `make up` to
+pick that up). This is local-emulator verification
 only, not AWS-runtime verification. The `core` profile is a subset of the same
 stack and was not separately re-verified on that date.
 
@@ -86,6 +89,15 @@ root applies the generated Secrets Manager credentials locally, and the RDS
 PostgreSQL contract (dev and prod) is covered only by native mocked tests,
 because LocalStack has no RDS; see
 [ADR 0011](ADR/0011-local-postgres-recovery-controls.md).
+Task #14 stays LocalStack-only too: the same root defines the data-cluster
+EKS contract (Kubernetes 1.35, API authentication mode, system node group,
+Pod Identity, Access Entries) and is applied to LocalStack EKS, with the
+IMDSv2 launch template covered by native mocked tests because the emulator
+does not support it; the Karpenter NodePool/EC2NodeClass and gp3 StorageClass
+manifests under `gitops/{dev,prod}` are static and not wired into Argo. The
+`platform-baseline` Argo application adds the namespace baseline (Pod
+Security, default-deny NetworkPolicies, LimitRanges, PDBs). See
+[ADR 0012](ADR/0012-local-eks-and-namespace-baseline.md).
 
 ## Release contract
 
