@@ -17,3 +17,4 @@ decision is superseded; do not rewrite its original rationale.
 - [0007 — Manage local UI endpoints with platform startup](0007-manage-local-ui-lifecycle.md)
 - [0008 — Bootstrap Terraform state in an isolated root](0008-bootstrap-terraform-state.md)
 - [0009 — Accept the Terraform bootstrap on LocalStack only](0009-local-terraform-acceptance.md)
+- [0010 — Accept the Terraform foundation root on LocalStack only](0010-local-foundation-acceptance.md)

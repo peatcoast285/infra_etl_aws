@@ -19,6 +19,7 @@ infrastructure. See the [platform contract](docs/platform-contract.md), the
 - [Logs and monitoring](#logs-and-monitoring)
 - [Troubleshooting and verification](#troubleshooting-and-verification)
 - [Terraform state bootstrap](#terraform-state-bootstrap)
+- [Terraform foundation (LocalStack only)](#terraform-foundation-localstack-only)
 
 ## Terraform state bootstrap
 
@@ -33,7 +34,9 @@ roots may use minimal direct resources; the general upstream-module
 composition policy applies to the FUTURE AWS environment roots, and auditing
 of the pre-existing real AWS account (CloudTrail) plus real deployment remain
 future, separately authorized work (a current LocalStack audit configuration,
-if delivered, would be task #12 scope). See
+if delivered, would be task #12 scope). Task #12 is accepted as a
+LocalStack-only local phase (2026-10-03); see
+[ADR 0010](docs/ADR/0010-local-foundation-acceptance.md). See
 [ADR 0009](docs/ADR/0009-local-terraform-acceptance.md) for the acceptance
 decision, [ADR 0008](docs/ADR/0008-bootstrap-terraform-state.md) for the
 bootstrap design, and the
@@ -65,6 +68,42 @@ bootstrap; follow the runbook's stop-and-preserve and
 existing-checkout-reuse steps. Generated state/plan/snapshot files are
 owner-only (`umask 077`) and git-ignored — plaintext with restricted
 permissions, not encrypted.
+
+## Terraform foundation (LocalStack only)
+
+The direct-resource [`terraform/foundation`](terraform/foundation/) root is
+accepted as a **LocalStack-only** local phase (task #12, 2026-10-03): dev is
+applied locally through the guarded wrapper; prod is checked only statically
+and with native mocked tests. Targets, in order:
+
+```sh
+make terraform-foundation-local-guard     # offline wrapper guard tests
+make terraform-foundation-local-check     # LocalStack endpoint + fixed account
+make terraform-foundation-local-init      # init with the shared bootstrap bucket
+make terraform-foundation-local-validate  # fmt -check + validate
+make terraform-foundation-local-test      # native mock tests
+make terraform-foundation-local-plan      # saved plan: inspected + SHA-256 digest
+make terraform-foundation-local-apply     # apply the reviewed saved plan
+make terraform-foundation-local-plan-check # zero-change plan; must exit 0
+```
+
+Dev apply creates 44 resources: VPC 10.10.0.0/16 with 4 subnets, NAT gateway,
+and S3 Gateway endpoint; the warehouse and platform buckets (versioned,
+SSE-KMS, all public-access blocks, lifecycle rules, no current-object
+expiration on the warehouse); CloudTrail `qt-data-dev-trail` with log-file
+validation and a CloudWatch Logs copy; ECR `qt-data-dev-airflow` (immutable,
+scan-on-push, KMS); the `/qt-data/dev/foundation` log group (retention 30)
+with its KMS key; a REJECT-traffic VPC flow log to CloudWatch Logs; and the
+service-scoped log roles. State uses the shared bootstrap bucket under the
+separate key `dev/foundation/terraform.tfstate`.
+
+Limits: this is emulator API metadata only — it does NOT prove AWS routing,
+isolation, IAM/KMS enforcement, log delivery, CloudTrail delivery, image
+scanning, or budget alerts. The pinned LocalStack does not support AWS
+Budgets, so `enable_budgets_api` stays false locally and the budget contract
+is covered by mocked tests. Prod was never applied. The LocalStack pin is
+2026.9.0 (a 2026.3.0 persistence bug rejected new keys on restored versioned
+buckets; see [ADR 0010](docs/ADR/0010-local-foundation-acceptance.md)).
 
 ## Start, check, and stop
 

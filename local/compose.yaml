@@ -1,6 +1,10 @@
 services:
   localstack:
-    image: localstack/localstack-pro:2026.3.0
+    # Pinned to 2026.9.0: the 2026.3.0 image rejects PutObject of NEW keys
+    # (HTTP 500) on versioned buckets restored from persistence after a
+    # restart, which blocked the shared Terraform state bucket; 2026.9.0 is
+    # not affected. See ADR 0010 (docs/ADR/0010-local-foundation-acceptance.md).
+    image: localstack/localstack-pro:2026.9.0
     networks:
       default:
         # AWS provider 6.66.0 S3 Control (ListTagsForResource) addresses the
@@ -13,8 +17,15 @@ services:
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?Set LOCALSTACK_AUTH_TOKEN in local/.env}
       # iam,s3control added for the LocalStack-only Terraform bootstrap
-      # (aws_iam_policy and S3 ownership/public-access controls).
-      SERVICES: s3,glue,secretsmanager,kms,sts,logs,iam,s3control
+      # (aws_iam_policy and S3 ownership/public-access controls);
+      # ec2,cloudtrail,ecr added for the LocalStack-only foundation root
+      # (task #12: VPC/NAT/routing, CloudTrail, ECR APIs); AWS Budgets is
+      # unsupported by this emulator version and is disabled via the
+      # foundation root's explicit capability flag, not a SERVICES entry.
+      # All pre-existing services, the auth token, persistence, the fixed
+      # account-prefixed S3Control alias and the localstack-data volume
+      # are unchanged.
+      SERVICES: s3,glue,secretsmanager,kms,sts,logs,iam,s3control,ec2,cloudtrail,ecr
       AWS_DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test

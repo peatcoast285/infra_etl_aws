@@ -72,7 +72,11 @@ verification. Upstream module composition for FUTURE AWS environment roots,
 real AWS deployment, and auditing of the pre-existing real AWS account
 (CloudTrail) remain future work, separately authorized, and are not task
 #11/#12 gates; a current LocalStack audit configuration, if delivered, may
-be task #12 work.
+be task #12 work. Task #12 is accepted as a LocalStack-only local phase
+(2026-10-03): the `terraform/foundation` root is applied for dev on
+LocalStack, while prod remains a contract checked only statically and with
+native mocked tests; no task #12 result may be read as AWS-runtime
+verification. See [ADR 0010](ADR/0010-local-foundation-acceptance.md).
 
 ## Release contract
 

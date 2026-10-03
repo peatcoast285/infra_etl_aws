@@ -1,4 +1,4 @@
-.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
+.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check terraform-foundation-local-guard terraform-foundation-local-check terraform-foundation-local-init terraform-foundation-local-validate terraform-foundation-local-test terraform-foundation-local-plan terraform-foundation-local-apply terraform-foundation-local-plan-check up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
 
 validate:
 	./scripts/validate.sh
@@ -41,6 +41,43 @@ terraform-local-migrate-state:
 
 terraform-local-plan-check:
 	./scripts/terraform_local.sh plan-check
+
+# LocalStack-only Terraform foundation surface (task #12). Same confinement
+# as the task #11 bootstrap surface, but the foundation root initializes
+# directly against the shared LocalStack S3 backend key
+# dev/foundation/terraform.tfstate (no local-state phase, no migrate-state).
+# Ordered local sequence (requires the accepted bootstrap migration done):
+#   make terraform-foundation-local-guard       # offline wrapper guard tests
+#   make terraform-foundation-local-check       # endpoint + account + shared bucket
+#   make terraform-foundation-local-init        # init with the S3 backend config
+#   make terraform-foundation-local-validate    # fmt -check + plain validate
+#   make terraform-foundation-local-test        # native mock tests + invalid-input CLI check
+#   make terraform-foundation-local-plan        # plan -> saved plan + show -json inspection + SHA256 provenance
+#   make terraform-foundation-local-apply       # apply ONLY the digest-verified saved plan
+#   make terraform-foundation-local-plan-check  # must exit 0 (no drift) after apply
+terraform-foundation-local-guard:
+	sh ./scripts/test_terraform_foundation_local.sh
+
+terraform-foundation-local-check:
+	./scripts/terraform_foundation_local.sh check
+
+terraform-foundation-local-init:
+	./scripts/terraform_foundation_local.sh init
+
+terraform-foundation-local-validate:
+	./scripts/terraform_foundation_local.sh validate
+
+terraform-foundation-local-test:
+	./scripts/terraform_foundation_local.sh test
+
+terraform-foundation-local-plan:
+	./scripts/terraform_foundation_local.sh plan
+
+terraform-foundation-local-apply:
+	./scripts/terraform_foundation_local.sh apply
+
+terraform-foundation-local-plan-check:
+	./scripts/terraform_foundation_local.sh plan-check
 
 terraform-validate:
 	set -eu; \

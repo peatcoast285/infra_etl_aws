@@ -16,6 +16,16 @@ terraform/bootstrap/backend.local.tfbackend
 terraform/bootstrap/*-migration.tfstate
 terraform/bootstrap/state-*.tfstate
 
+# Generated local-only foundation configs, plan provenance, and states (task #12)
+terraform/foundation/backend_override.tf
+terraform/foundation/local.tfvars
+terraform/foundation/provider_override.tf
+terraform/foundation/backend.local.tfbackend
+terraform/foundation/foundation-local.tfplan
+terraform/foundation/foundation-local.tfplan.sha256
+terraform/foundation/foundation-local.tfplan.json
+terraform/foundation/state-*.tfstate
+
 # Terraform local state and providers
 .terraform/
 *.tfstate

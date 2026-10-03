@@ -1,0 +1,30 @@
+# LOCALSTACK-ONLY inputs for the foundation root (task #12) — DEV variant.
+#
+# Usage: the future local wrapper materializes this file as the git-ignored
+# terraform/foundation/local.tfvars. Var-file rules per command:
+#   - init and validate run WITHOUT any -var-file; they only load providers
+#     and check syntax/graph shape.
+#   - plan and the native mocked tests MAY take -var-file=local.tfvars.
+#   - apply runs ONLY against a reviewed saved plan (terraform apply
+#     <plan-file>); it never takes a var-file directly.
+#
+# The account ID is the fixed LocalStack dummy account (000000000000) with
+# dummy test/test credentials. This file is committed as an example only;
+# it contains no secrets and no operational meaning.
+#
+# Budget amount/email here are DUMMY values used solely to exercise
+# variable plumbing locally. LocalStack 2026.3.0 does not support the
+# Budgets API, so enable_budgets_api stays false for local applies; the
+# budget contract is covered by native mocked tests instead.
+
+environment               = "dev"
+account_id                = "000000000000"
+project                   = "qt-data"
+owner                     = "platform-owner"
+classification            = "confidential"
+aws_region                = "us-east-1"
+vpc_cidr                  = "10.10.0.0/16"
+availability_zones        = ["us-east-1a", "us-east-1b"]
+budget_amount             = 100
+budget_notification_email = "budgets@example.invalid"
+enable_budgets_api        = false
