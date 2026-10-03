@@ -54,12 +54,18 @@ volumes:
   - name: source-a
     configMap:
       name: airflow-source-a
+  - name: postgres-ca
+    configMap:
+      name: postgres-ca
 volumeMounts:
   - name: dags
     mountPath: /opt/airflow/dags
     readOnly: true
   - name: source-a
     mountPath: /opt/airflow/data/source_a
+    readOnly: true
+  - name: postgres-ca
+    mountPath: /etc/qt-data/pg
     readOnly: true
 
 apiServer:

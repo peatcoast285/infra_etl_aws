@@ -18,3 +18,4 @@ decision is superseded; do not rewrite its original rationale.
 - [0008 — Bootstrap Terraform state in an isolated root](0008-bootstrap-terraform-state.md)
 - [0009 — Accept the Terraform bootstrap on LocalStack only](0009-local-terraform-acceptance.md)
 - [0010 — Accept the Terraform foundation root on LocalStack only](0010-local-foundation-acceptance.md)
+- [0011 — Accept the PostgreSQL controls on LocalStack and Compose only](0011-local-postgres-recovery-controls.md)

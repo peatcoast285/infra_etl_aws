@@ -7,7 +7,7 @@ docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml e
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal kms list-keys >/dev/null
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal sts get-caller-identity >/dev/null
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T localstack awslocal logs describe-log-groups >/dev/null
-docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(DISTINCT namespace) FROM iceberg_namespace_properties WHERE catalog_name = '\''qt_data'\'' AND namespace IN ('\''gold'\'', '\''silver'\'')"' | grep -qx 2
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d iceberg_catalog -Atc "SELECT count(DISTINCT namespace) FROM iceberg_namespace_properties WHERE catalog_name = '\''qt_data'\'' AND namespace IN ('\''gold'\'', '\''silver'\'')"' | grep -qx 2
 if docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml ps --status running --services | grep -qx trino; then
     docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec -T trino trino --execute 'SELECT 1' >/dev/null
 else

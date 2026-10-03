@@ -2,8 +2,10 @@
 set -eu
 
 test -f local/.env || { echo 'Create local/.env from local/.env.example first.' >&2; exit 1; }
-docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml up -d localstack postgres
-docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml run --rm catalog-bootstrap
+./scripts/postgres_up.sh
+ICEBERG_JDBC_USER=$(./scripts/pg_secret.sh iceberg username)
+ICEBERG_JDBC_PASSWORD=$(./scripts/pg_secret.sh iceberg password)
+export ICEBERG_JDBC_USER ICEBERG_JDBC_PASSWORD
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml up -d --wait trino
 if k3d cluster list --no-headers | awk '{print $1}' | grep -qx qt-data; then
     k3d cluster start qt-data

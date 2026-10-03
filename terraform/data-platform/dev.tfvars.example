@@ -1,0 +1,23 @@
+# DEV environment contract (task #13). Future AWS-phase dev inputs; never
+# applied against real AWS now (see local.tfvars.example for the local
+# overlay). The security group IDs are placeholders for real deployment
+# inputs. Instance class, storage, availability, and backup retention are
+# fixed by the specification in locals.tf, not tunable here.
+
+environment    = "dev"
+aws_region     = "us-east-1"
+project        = "qt-data"
+classification = "confidential"
+
+# The RDS API exists on real AWS; enable only in a future authorized AWS
+# phase, never against LocalStack.
+enable_rds_api       = false
+enable_exporter_role = false
+
+data_cluster_security_group_id    = "sg-REPLACE-WITH-REAL-VALUE"
+glue_connection_security_group_id = "sg-REPLACE-WITH-REAL-VALUE"
+bootstrap_security_group_id       = "sg-REPLACE-WITH-REAL-VALUE"
+
+# Placeholders: mandatory real inputs.
+# account_id = "REPLACE-WITH-REAL-ACCOUNT-ID"
+# owner      = "REPLACE-WITH-REAL-OWNER"

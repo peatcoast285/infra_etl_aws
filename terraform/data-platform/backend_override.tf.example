@@ -1,0 +1,11 @@
+# Backend activation is an IGNORED override, not an always-active block:
+# the controller and static checks must be able to run
+# `terraform init -backend=false` / validate / native tests against this
+# root WITHOUT any S3 backend configuration in effect. The future local
+# wrapper copies this file to the git-ignored backend_override.tf only
+# when the LocalStack S3 backend is deliberately activated, paired with
+# -backend-config=backend.local.tfbackend (materialized from
+# backend.local.tfbackend.example).
+terraform {
+  backend "s3" {}
+}

@@ -1,4 +1,4 @@
-.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check terraform-foundation-local-guard terraform-foundation-local-check terraform-foundation-local-init terraform-foundation-local-validate terraform-foundation-local-test terraform-foundation-local-plan terraform-foundation-local-apply terraform-foundation-local-plan-check up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
+.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check terraform-foundation-local-guard terraform-foundation-local-check terraform-foundation-local-init terraform-foundation-local-validate terraform-foundation-local-test terraform-foundation-local-plan terraform-foundation-local-apply terraform-foundation-local-plan-check terraform-data-platform-local-guard terraform-data-platform-local-check terraform-data-platform-local-init terraform-data-platform-local-validate terraform-data-platform-local-test terraform-data-platform-local-plan terraform-data-platform-local-apply terraform-data-platform-local-plan-check up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
 
 validate:
 	./scripts/validate.sh
@@ -78,6 +78,42 @@ terraform-foundation-local-apply:
 
 terraform-foundation-local-plan-check:
 	./scripts/terraform_foundation_local.sh plan-check
+
+# LocalStack-only Terraform data-platform surface (task #13): generated
+# application passwords in Secrets Manager (applied locally) and the RDS
+# PostgreSQL contract (native mocked tests only; LocalStack has no RDS).
+# Requires the accepted bootstrap migration and the applied foundation root.
+#   make terraform-data-platform-local-guard       # offline wrapper guard tests
+#   make terraform-data-platform-local-check       # endpoint + account + shared bucket + foundation state
+#   make terraform-data-platform-local-init        # init with the S3 backend config
+#   make terraform-data-platform-local-validate    # fmt -check + plain validate
+#   make terraform-data-platform-local-test        # native mock tests (dev and prod RDS contract)
+#   make terraform-data-platform-local-plan        # plan -> saved plan + inspection + SHA256 provenance
+#   make terraform-data-platform-local-apply       # apply ONLY the digest-verified saved plan
+#   make terraform-data-platform-local-plan-check  # must exit 0 (no drift) after apply
+terraform-data-platform-local-guard:
+	sh ./scripts/test_terraform_data_platform_local.sh
+
+terraform-data-platform-local-check:
+	./scripts/terraform_data_platform_local.sh check
+
+terraform-data-platform-local-init:
+	./scripts/terraform_data_platform_local.sh init
+
+terraform-data-platform-local-validate:
+	./scripts/terraform_data_platform_local.sh validate
+
+terraform-data-platform-local-test:
+	./scripts/terraform_data_platform_local.sh test
+
+terraform-data-platform-local-plan:
+	./scripts/terraform_data_platform_local.sh plan
+
+terraform-data-platform-local-apply:
+	./scripts/terraform_data_platform_local.sh apply
+
+terraform-data-platform-local-plan-check:
+	./scripts/terraform_data_platform_local.sh plan-check
 
 terraform-validate:
 	set -eu; \

@@ -4,6 +4,14 @@ datahub-ingestion-cron:
   enabled: false
 datahub-gms:
   replicaCount: 1
+  extraVolumes:
+    - name: postgres-ca
+      configMap:
+        name: postgres-ca
+  extraVolumeMounts:
+    - name: postgres-ca
+      mountPath: /etc/qt-data/pg
+      readOnly: true
   service:
     type: ClusterIP
   resources:
@@ -51,6 +59,14 @@ datahub-frontend:
       cpu: 500m
       memory: 1Gi
 datahubSystemUpdate:
+  extraVolumes:
+    - name: postgres-ca
+      configMap:
+        name: postgres-ca
+  extraVolumeMounts:
+    - name: postgres-ca
+      mountPath: /etc/qt-data/pg
+      readOnly: true
   extraEnvs:
     - name: DATAHUB_MESSAGING_TRANSPORT
       value: pgqueue
@@ -90,7 +106,7 @@ global:
       host: postgres:5432
       hostForpostgresqlClient: postgres
       port: "5432"
-      url: jdbc:postgresql://postgres:5432/datahub
+      url: jdbc:postgresql://postgres:5432/datahub?sslmode=verify-full&sslrootcert=/etc/qt-data/pg/ca.crt
       driver: org.postgresql.Driver
       database: datahub
       username: datahub

@@ -11,13 +11,36 @@ grep -q 'PERSISTENCE: "1"' local/compose.yaml
 grep -q 'create configmap airflow-source-a' scripts/deploy_airflow.sh
 grep -q 'mountPath: /opt/airflow/data/source_a' airflow/values.yaml
 grep -q 'GLUE_ENDPOINT_URL=http://localstack.:4566' scripts/deploy_airflow.sh
-grep -q 'GLUE_JDBC_URI=jdbc:postgresql://postgres:5432/' scripts/deploy_airflow.sh
+grep -q 'GLUE_JDBC_URI="jdbc:postgresql://postgres:5432/' scripts/deploy_airflow.sh
 grep -q 'LOCALSTACK_ENDPOINT_URL=http://localstack.:4566' scripts/deploy_airflow.sh
 grep -q 'apiSecretKeySecretName: airflow-local-keys' airflow/values.yaml
 grep -q 'jwtSecretName: airflow-local-keys' airflow/values.yaml
 grep -q 'fernetKeySecretName: airflow-local-keys' airflow/values.yaml
 ! grep -q -- '--ignore-not-found' scripts/deploy_airflow.sh
 test -f local/postgres/bootstrap.sql
+sh -n local/postgres/bootstrap.sh
+sh -n local/postgres/start.sh
+sh -n scripts/postgres_up.sh
+sh -n scripts/postgres_tls.sh
+sh -n scripts/pg_secret.sh
+sh -n scripts/terraform_data_platform_local.sh
+sh ./scripts/test_terraform_data_platform_local.sh >/dev/null
+grep -q 'FROM postgres:17' local/postgres/Dockerfile
+grep -q '^hostnossl all all   0.0.0.0/0      reject' local/postgres/pg_hba.conf
+grep -q 'ssl=on' local/compose.yaml
+grep -q 'PGSSLMODE: verify-full' local/compose.yaml
+grep -q 'sslmode=verify-full' local/trino/etc/catalog/iceberg.properties
+grep -q 'sslmode=verify-full' gitops/dev/trino/resources.yaml
+grep -q 'sslmode=verify-full' gitops/dev/datahub/datahub-values.yaml
+grep -q 'sslmode=verify-full' scripts/deploy_airflow.sh
+grep -q 'sslmode=verify-full' scripts/full-up.sh
+! grep -q 'sslmode=disable' scripts/full-up.sh
+! grep -R -q 'POSTGRES_PASSWORD\|POSTGRES_USER' scripts/deploy_airflow.sh scripts/full-up.sh local/trino gitops/dev/trino gitops/dev/datahub
+! grep -q -i 'superuser' local/postgres/bootstrap.sh local/postgres/bootstrap.sql
+! grep -q 'password=datahub' scripts/full-up.sh
+grep -q 'terraform/data-platform' docs/ADR/0011-local-postgres-recovery-controls.md
+grep -q 'prevent_destroy = true' terraform/data-platform/postgres.tf
+grep -q '"rds.force_ssl"' terraform/data-platform/tests/data_platform.tftest.hcl
 test -f local/trino/etc/catalog/iceberg.properties
 grep -q 'iceberg.jdbc-catalog.schema-version=V1' local/trino/etc/catalog/iceberg.properties
 grep -q 'iceberg.security=READ_ONLY' local/trino/etc/catalog/iceberg.properties
