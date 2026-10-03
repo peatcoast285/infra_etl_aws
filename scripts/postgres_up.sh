@@ -11,8 +11,8 @@ COMPOSE="docker compose -p qt-data-platform --env-file local/.env -f local/compo
 
 ./scripts/postgres_tls.sh
 $COMPOSE up -d --wait localstack
-./scripts/terraform_data_platform_local.sh init
-./scripts/terraform_data_platform_local.sh plan
-./scripts/terraform_data_platform_local.sh apply
+./scripts/terraform_local.sh data-platform init
+./scripts/terraform_local.sh data-platform plan
+./scripts/terraform_local.sh data-platform apply
 $COMPOSE up -d --wait postgres
 $COMPOSE run --rm catalog-bootstrap

@@ -16,31 +16,31 @@ validate:
 #   make terraform-local-migrate-state  # verified noninteractive migration to LocalStack S3
 #   make terraform-local-plan-check     # must exit 0 (no drift) after migration
 terraform-local-guard:
-	sh ./scripts/test_terraform_local.sh
+	sh ./scripts/test_terraform_local.sh bootstrap
 
 terraform-local-check:
-	./scripts/terraform_local.sh check
+	./scripts/terraform_local.sh bootstrap check
 
 terraform-local-init:
-	./scripts/terraform_local.sh init-local
+	./scripts/terraform_local.sh bootstrap init-local
 
 terraform-local-validate:
-	./scripts/terraform_local.sh validate
+	./scripts/terraform_local.sh bootstrap validate
 
 terraform-local-test:
-	./scripts/terraform_local.sh test
+	./scripts/terraform_local.sh bootstrap test
 
 terraform-local-plan:
-	./scripts/terraform_local.sh plan
+	./scripts/terraform_local.sh bootstrap plan
 
 terraform-local-apply:
-	./scripts/terraform_local.sh apply
+	./scripts/terraform_local.sh bootstrap apply
 
 terraform-local-migrate-state:
-	./scripts/terraform_local.sh migrate-state
+	./scripts/terraform_local.sh bootstrap migrate-state
 
 terraform-local-plan-check:
-	./scripts/terraform_local.sh plan-check
+	./scripts/terraform_local.sh bootstrap plan-check
 
 # LocalStack-only Terraform foundation surface (task #12). Same confinement
 # as the task #11 bootstrap surface, but the foundation root initializes
@@ -56,28 +56,28 @@ terraform-local-plan-check:
 #   make terraform-foundation-local-apply       # apply ONLY the digest-verified saved plan
 #   make terraform-foundation-local-plan-check  # must exit 0 (no drift) after apply
 terraform-foundation-local-guard:
-	sh ./scripts/test_terraform_foundation_local.sh
+	sh ./scripts/test_terraform_local.sh foundation
 
 terraform-foundation-local-check:
-	./scripts/terraform_foundation_local.sh check
+	./scripts/terraform_local.sh foundation check
 
 terraform-foundation-local-init:
-	./scripts/terraform_foundation_local.sh init
+	./scripts/terraform_local.sh foundation init
 
 terraform-foundation-local-validate:
-	./scripts/terraform_foundation_local.sh validate
+	./scripts/terraform_local.sh foundation validate
 
 terraform-foundation-local-test:
-	./scripts/terraform_foundation_local.sh test
+	./scripts/terraform_local.sh foundation test
 
 terraform-foundation-local-plan:
-	./scripts/terraform_foundation_local.sh plan
+	./scripts/terraform_local.sh foundation plan
 
 terraform-foundation-local-apply:
-	./scripts/terraform_foundation_local.sh apply
+	./scripts/terraform_local.sh foundation apply
 
 terraform-foundation-local-plan-check:
-	./scripts/terraform_foundation_local.sh plan-check
+	./scripts/terraform_local.sh foundation plan-check
 
 # LocalStack-only Terraform data-platform surface (task #13): generated
 # application passwords in Secrets Manager (applied locally) and the RDS
@@ -92,28 +92,28 @@ terraform-foundation-local-plan-check:
 #   make terraform-data-platform-local-apply       # apply ONLY the digest-verified saved plan
 #   make terraform-data-platform-local-plan-check  # must exit 0 (no drift) after apply
 terraform-data-platform-local-guard:
-	sh ./scripts/test_terraform_data_platform_local.sh
+	sh ./scripts/test_terraform_local.sh data-platform
 
 terraform-data-platform-local-check:
-	./scripts/terraform_data_platform_local.sh check
+	./scripts/terraform_local.sh data-platform check
 
 terraform-data-platform-local-init:
-	./scripts/terraform_data_platform_local.sh init
+	./scripts/terraform_local.sh data-platform init
 
 terraform-data-platform-local-validate:
-	./scripts/terraform_data_platform_local.sh validate
+	./scripts/terraform_local.sh data-platform validate
 
 terraform-data-platform-local-test:
-	./scripts/terraform_data_platform_local.sh test
+	./scripts/terraform_local.sh data-platform test
 
 terraform-data-platform-local-plan:
-	./scripts/terraform_data_platform_local.sh plan
+	./scripts/terraform_local.sh data-platform plan
 
 terraform-data-platform-local-apply:
-	./scripts/terraform_data_platform_local.sh apply
+	./scripts/terraform_local.sh data-platform apply
 
 terraform-data-platform-local-plan-check:
-	./scripts/terraform_data_platform_local.sh plan-check
+	./scripts/terraform_local.sh data-platform plan-check
 
 terraform-validate:
 	set -eu; \

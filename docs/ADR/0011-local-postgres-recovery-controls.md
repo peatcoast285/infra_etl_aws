@@ -20,7 +20,7 @@ and [ADR 0010](0010-local-foundation-acceptance.md).
 
 - **Terraform root `terraform/data-platform`** (data-platform layer, direct
   resources, no module framework), guarded like the foundation root by
-  `scripts/terraform_data_platform_local.sh` and `make
+  `scripts/terraform_local.sh data-platform` and `make
   terraform-data-platform-local-*`. It reads the foundation state read-only
   (`terraform_remote_state`) for the KMS key, VPC and private subnets.
 - **Applied locally:** one `random_password` and one KMS-encrypted Secrets

@@ -24,7 +24,7 @@ Accept task #12 on LocalStack-only verification:
   framework). Dev is applied locally; prod is a contract checked only
   statically and with native mocked tests, and is never applied.
 - Execution stays confined through the guarded wrapper
-  [scripts/terraform_foundation_local.sh](../../scripts/terraform_foundation_local.sh)
+  [scripts/terraform_local.sh](../../scripts/terraform_local.sh) (`foundation` root)
   and Makefile targets, in order: `terraform-foundation-local-guard`,
   `-check`, `-init`, `-validate`, `-test`, `-plan`, `-apply`, `-plan-check`.
   Confinement: pinned `hashicorp/terraform:1.16.1` image, account

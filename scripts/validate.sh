@@ -23,8 +23,8 @@ sh -n local/postgres/start.sh
 sh -n scripts/postgres_up.sh
 sh -n scripts/postgres_tls.sh
 sh -n scripts/pg_secret.sh
-sh -n scripts/terraform_data_platform_local.sh
-sh ./scripts/test_terraform_data_platform_local.sh >/dev/null
+sh -n scripts/terraform_local.sh
+sh ./scripts/test_terraform_local.sh >/dev/null
 grep -q 'FROM postgres:17' local/postgres/Dockerfile
 grep -q '^hostnossl all all   0.0.0.0/0      reject' local/postgres/pg_hba.conf
 grep -q 'ssl=on' local/compose.yaml
