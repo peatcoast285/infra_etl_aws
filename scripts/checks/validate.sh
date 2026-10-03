@@ -2,7 +2,7 @@
 set -eu
 
 sh -n scripts/ui.sh
-sh -n scripts/test_ui.sh
+sh -n tests/scripts/test_ui.sh
 test -f docs/platform-contract.md
 test -f local/.env.example
 grep -qi 'sha256' docs/platform-contract.md
@@ -24,7 +24,7 @@ sh -n scripts/postgres_up.sh
 sh -n scripts/postgres_tls.sh
 sh -n scripts/pg_secret.sh
 sh -n scripts/terraform_local.sh
-sh ./scripts/test_terraform_local.sh >/dev/null
+sh ./tests/scripts/test_terraform_local.sh >/dev/null
 grep -q 'FROM postgres:17' local/postgres/Dockerfile
 grep -q '^hostnossl all all   0.0.0.0/0      reject' local/postgres/pg_hba.conf
 grep -q 'ssl=on' local/compose.yaml
@@ -88,7 +88,7 @@ grep -q 'kind: CustomResourceDefinition' gitops/dev/bootstrap/projects.yaml
 grep -q 'namespace: kube-system' gitops/dev/bootstrap/projects.yaml
 grep -q 'docker exec -i "$node" ctr' scripts/deploy_airflow.sh
 grep -q 'TRINO_ENDPOINT=.*deploy_airflow.sh' scripts/up.sh
-grep -q -- '--output-format TSV' scripts/verify_gitops.sh
+grep -q -- '--output-format TSV' scripts/checks/verify_gitops.sh
 grep -q 'prometheus-operator-crds' gitops/dev/bootstrap/applications.yaml
 grep -q 'CrashLoopBackOff' gitops/dev/observability/resources.yaml
 grep -q 'name: loki-nodeport' gitops/dev/observability/resources.yaml

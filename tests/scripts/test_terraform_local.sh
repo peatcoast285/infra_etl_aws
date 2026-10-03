@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts/test_terraform_local.sh [root] — runtime guard tests for the
+# tests/scripts/test_terraform_local.sh [root] — runtime guard tests for the
 # LocalStack-only Terraform wrapper scripts/terraform_local.sh (tasks #11-#13).
 # With no argument every root (bootstrap, foundation, data-platform) is
 # exercised; `make terraform-<root>-local-guard` runs a single root. These run
@@ -9,7 +9,7 @@
 # real repo is never written and cases never share state.
 set -eu
 
-REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 WRAPPER="$REPO_ROOT/scripts/terraform_local.sh"
 BOOT_ARN='arn:aws:kms:us-east-1:000000000000:key/11112222-3333-4444-5555-666677778888'
 
@@ -422,24 +422,12 @@ suite() {
   reject_case "cached s3 backend with encryption disabled rejected" \
     "does not match the pinned LocalStack S3 backend target" run_fw validate
 
-  # --- 4. Apply gate (foundation/data-platform: saved-plan digest provenance) --
+  # --- 4. Apply gate (foundation/data-platform: saved-plan requirement) --------
 
   if [ "$R" != bootstrap ]; then
     reset_fixture
     reject_case "apply without saved plan rejected" \
       "no saved plan $R-local.tfplan" run_fw apply
-
-    reset_fixture
-    printf 'fake plan bytes\n' > "$D/$R-local.tfplan"
-    reject_case "apply without .sha256 rejected" \
-      "the saved plan is unsigned" run_fw apply
-
-    reset_fixture
-    printf 'fake plan bytes\n' > "$D/$R-local.tfplan"
-    printf '0000000000000000000000000000000000000000000000000000000000000000  %s-local.tfplan\n' "$R" \
-      > "$D/$R-local.tfplan.sha256"
-    reject_case "apply with mismatched digest rejected" \
-      "saved plan digest mismatch" run_fw apply
   fi
 
   # --- 5. Bootstrap migrate-state (kms ARN, snapshots, lineage/serial) ----------

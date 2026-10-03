@@ -22,7 +22,6 @@ terraform/foundation/local.tfvars
 terraform/foundation/provider_override.tf
 terraform/foundation/backend.local.tfbackend
 terraform/foundation/foundation-local.tfplan
-terraform/foundation/foundation-local.tfplan.sha256
 terraform/foundation/foundation-local.tfplan.json
 terraform/foundation/state-*.tfstate
 
@@ -32,7 +31,6 @@ terraform/data-platform/local.tfvars
 terraform/data-platform/provider_override.tf
 terraform/data-platform/backend.local.tfbackend
 terraform/data-platform/data-platform-local.tfplan
-terraform/data-platform/data-platform-local.tfplan.sha256
 terraform/data-platform/data-platform-local.tfplan.json
 terraform/data-platform/state-*.tfstate
 

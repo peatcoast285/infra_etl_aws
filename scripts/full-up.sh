@@ -113,6 +113,6 @@ for attempt in $(seq 1 120); do
 done
 test "$SYNC_REVISION" = "$REVISION" && test "$SYNC_STATUS" = Synced || { echo 'DataHub did not sync the current GitOps revision.' >&2; exit 1; }
 ensure_datahub_auth_secret
-./scripts/verify_gitops.sh
+./scripts/checks/verify_gitops.sh
 docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml stop trino
 sh ./scripts/ui.sh up full

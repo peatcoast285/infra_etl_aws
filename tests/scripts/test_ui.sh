@@ -1,7 +1,7 @@
 #!/bin/sh
 # Live regression check: requires a running full profile; briefly closes its UIs.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 trap 'sh scripts/ui.sh up full >/dev/null' 0
 
 sh scripts/ui.sh up full >/dev/null

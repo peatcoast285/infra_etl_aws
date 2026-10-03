@@ -82,7 +82,7 @@ make terraform-foundation-local-check     # LocalStack endpoint + fixed account
 make terraform-foundation-local-init      # init with the shared bootstrap bucket
 make terraform-foundation-local-validate  # fmt -check + validate
 make terraform-foundation-local-test      # native mock tests
-make terraform-foundation-local-plan      # saved plan: inspected + SHA-256 digest
+make terraform-foundation-local-plan      # saved plan: inspected via show -json
 make terraform-foundation-local-apply     # apply the reviewed saved plan
 make terraform-foundation-local-plan-check # zero-change plan; must exit 0
 ```

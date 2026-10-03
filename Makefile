@@ -1,119 +1,43 @@
-.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check terraform-foundation-local-guard terraform-foundation-local-check terraform-foundation-local-init terraform-foundation-local-validate terraform-foundation-local-test terraform-foundation-local-plan terraform-foundation-local-apply terraform-foundation-local-plan-check terraform-data-platform-local-guard terraform-data-platform-local-check terraform-data-platform-local-init terraform-data-platform-local-validate terraform-data-platform-local-test terraform-data-platform-local-plan terraform-data-platform-local-apply terraform-data-platform-local-plan-check up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
+.PHONY: validate terraform-validate up full-up core-up ui-up ui-down ui-check ui-test health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
 
 validate:
-	./scripts/validate.sh
+	./scripts/checks/validate.sh
 
-# LocalStack-only Terraform bootstrap surface (task #11). Safe local-only by
-# default; no real AWS credentials, endpoints, or accounts are accepted.
-# Ordered local sequence:
-#   make terraform-local-guard          # offline wrapper guard tests
-#   make terraform-local-check          # LocalStack endpoint + account 000000000000
-#   make terraform-local-init           # init with default local state
-#   make terraform-local-validate       # fmt -check + plain validate (no var file, no TF_VAR_*)
-#   make terraform-local-test           # native mock tests
-#   make terraform-local-plan           # plan -var-file=local.tfvars -out=bootstrap-local.tfplan
-#   make terraform-local-apply          # apply the saved plan
-#   make terraform-local-migrate-state  # verified noninteractive migration to LocalStack S3
-#   make terraform-local-plan-check     # must exit 0 (no drift) after migration
+# LocalStack-only Terraform surfaces (tasks #11-#13): bootstrap
+# (terraform-local-*), foundation (terraform-foundation-local-*), and
+# data-platform (terraform-data-platform-local-*), all driven by
+# ./scripts/terraform_local.sh <root> <action>. Safe local-only by default;
+# no real AWS credentials, endpoints, or accounts are accepted. Ordered
+# local sequence:
+#   guard, check, init, validate, test, plan, apply, plan-check
+# bootstrap-only actions: init maps to the wrapper action init-local (the
+# local-state phase) and migrate-state runs between apply and plan-check.
+# foundation/data-platform init directly against the shared S3 backend key
+# dev/<root>/terraform.tfstate; data-platform requires the applied foundation
+# root. Plan saves <root>-local.tfplan and inspects it via `terraform show
+# -json`; apply consumes only that saved plan (Terraform itself rejects a
+# stale saved plan).
 terraform-local-guard:
-	sh ./scripts/test_terraform_local.sh bootstrap
+	sh ./tests/scripts/test_terraform_local.sh bootstrap
 
-terraform-local-check:
-	./scripts/terraform_local.sh bootstrap check
+terraform-foundation-local-guard:
+	sh ./tests/scripts/test_terraform_local.sh foundation
 
+terraform-data-platform-local-guard:
+	sh ./tests/scripts/test_terraform_local.sh data-platform
+
+# Explicit rule: bootstrap init uses the wrapper action init-local, not init.
 terraform-local-init:
 	./scripts/terraform_local.sh bootstrap init-local
 
-terraform-local-validate:
-	./scripts/terraform_local.sh bootstrap validate
+terraform-foundation-local-%:
+	./scripts/terraform_local.sh foundation $*
 
-terraform-local-test:
-	./scripts/terraform_local.sh bootstrap test
+terraform-data-platform-local-%:
+	./scripts/terraform_local.sh data-platform $*
 
-terraform-local-plan:
-	./scripts/terraform_local.sh bootstrap plan
-
-terraform-local-apply:
-	./scripts/terraform_local.sh bootstrap apply
-
-terraform-local-migrate-state:
-	./scripts/terraform_local.sh bootstrap migrate-state
-
-terraform-local-plan-check:
-	./scripts/terraform_local.sh bootstrap plan-check
-
-# LocalStack-only Terraform foundation surface (task #12). Same confinement
-# as the task #11 bootstrap surface, but the foundation root initializes
-# directly against the shared LocalStack S3 backend key
-# dev/foundation/terraform.tfstate (no local-state phase, no migrate-state).
-# Ordered local sequence (requires the accepted bootstrap migration done):
-#   make terraform-foundation-local-guard       # offline wrapper guard tests
-#   make terraform-foundation-local-check       # endpoint + account + shared bucket
-#   make terraform-foundation-local-init        # init with the S3 backend config
-#   make terraform-foundation-local-validate    # fmt -check + plain validate
-#   make terraform-foundation-local-test        # native mock tests + invalid-input CLI check
-#   make terraform-foundation-local-plan        # plan -> saved plan + show -json inspection + SHA256 provenance
-#   make terraform-foundation-local-apply       # apply ONLY the digest-verified saved plan
-#   make terraform-foundation-local-plan-check  # must exit 0 (no drift) after apply
-terraform-foundation-local-guard:
-	sh ./scripts/test_terraform_local.sh foundation
-
-terraform-foundation-local-check:
-	./scripts/terraform_local.sh foundation check
-
-terraform-foundation-local-init:
-	./scripts/terraform_local.sh foundation init
-
-terraform-foundation-local-validate:
-	./scripts/terraform_local.sh foundation validate
-
-terraform-foundation-local-test:
-	./scripts/terraform_local.sh foundation test
-
-terraform-foundation-local-plan:
-	./scripts/terraform_local.sh foundation plan
-
-terraform-foundation-local-apply:
-	./scripts/terraform_local.sh foundation apply
-
-terraform-foundation-local-plan-check:
-	./scripts/terraform_local.sh foundation plan-check
-
-# LocalStack-only Terraform data-platform surface (task #13): generated
-# application passwords in Secrets Manager (applied locally) and the RDS
-# PostgreSQL contract (native mocked tests only; LocalStack has no RDS).
-# Requires the accepted bootstrap migration and the applied foundation root.
-#   make terraform-data-platform-local-guard       # offline wrapper guard tests
-#   make terraform-data-platform-local-check       # endpoint + account + shared bucket + foundation state
-#   make terraform-data-platform-local-init        # init with the S3 backend config
-#   make terraform-data-platform-local-validate    # fmt -check + plain validate
-#   make terraform-data-platform-local-test        # native mock tests (dev and prod RDS contract)
-#   make terraform-data-platform-local-plan        # plan -> saved plan + inspection + SHA256 provenance
-#   make terraform-data-platform-local-apply       # apply ONLY the digest-verified saved plan
-#   make terraform-data-platform-local-plan-check  # must exit 0 (no drift) after apply
-terraform-data-platform-local-guard:
-	sh ./scripts/test_terraform_local.sh data-platform
-
-terraform-data-platform-local-check:
-	./scripts/terraform_local.sh data-platform check
-
-terraform-data-platform-local-init:
-	./scripts/terraform_local.sh data-platform init
-
-terraform-data-platform-local-validate:
-	./scripts/terraform_local.sh data-platform validate
-
-terraform-data-platform-local-test:
-	./scripts/terraform_local.sh data-platform test
-
-terraform-data-platform-local-plan:
-	./scripts/terraform_local.sh data-platform plan
-
-terraform-data-platform-local-apply:
-	./scripts/terraform_local.sh data-platform apply
-
-terraform-data-platform-local-plan-check:
-	./scripts/terraform_local.sh data-platform plan-check
+terraform-local-%:
+	./scripts/terraform_local.sh bootstrap $*
 
 terraform-validate:
 	set -eu; \
@@ -144,13 +68,13 @@ ui-check:
 	sh ./scripts/ui.sh check full
 
 ui-test:
-	sh ./scripts/test_ui.sh
+	sh ./tests/scripts/test_ui.sh
 
 health:
-	./scripts/health.sh
+	./scripts/checks/health.sh
 
 gitops-check:
-	./scripts/verify_gitops.sh
+	./scripts/checks/verify_gitops.sh
 
 down:
 	./scripts/down.sh

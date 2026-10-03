@@ -23,7 +23,7 @@ This decision applies only to the local emulator, not AWS storage.
 ## Solution and implementation details
 
 `local/compose.yaml` sets `PERSISTENCE: "1"` with the already-mounted
-`localstack-data` volume. `scripts/validate.sh` checks the setting. To repair
+`localstack-data` volume. `scripts/checks/validate.sh` checks the setting. To repair
 the pre-persistence lab state, we verified that S3 had no Iceberg objects and
 removed only the five stale `qt_data` retail table pointers from
 `iceberg_tables`; namespace records and the PostgreSQL volume were retained.

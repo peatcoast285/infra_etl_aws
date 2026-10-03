@@ -54,7 +54,7 @@ container, materializes git-ignored local overrides from trusted examples
 (byte-identical or kms-normalized comparisons), clears host cloud credential
 environment at the boundary, and verifies the migration with pre/post state
 snapshots. Guard behavior is covered by
-[scripts/test_terraform_local.sh](../../scripts/test_terraform_local.sh),
+[tests/scripts/test_terraform_local.sh](../../tests/scripts/test_terraform_local.sh),
 which runs offline against a fake `docker`/`curl`.
 
 The migration contract: the destination key must be provably empty; the local

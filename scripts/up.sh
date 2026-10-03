@@ -14,5 +14,5 @@ else
 fi
 k3d kubeconfig merge qt-data --kubeconfig-merge-default --kubeconfig-switch-context
 kubectl --context k3d-qt-data get nodes
-./scripts/health.sh
+./scripts/checks/health.sh
 TRINO_ENDPOINT=${TRINO_ENDPOINT:-http://trino.:8080} ./scripts/deploy_airflow.sh

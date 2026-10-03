@@ -36,6 +36,7 @@ Accept task #12 on LocalStack-only verification:
 - Plan safety: the saved plan is inspected for fixed dev identity, budgets
   disabled, the sole provider, the endpoints, and no delete actions; a
   SHA-256 digest is required before apply.
+  Amended 2026-10-03: the plan digest was removed; Terraform already rejects stale saved plans and the saved-plan inspection still runs before apply.
 - LocalStack pin upgraded 2026.3.0 -> 2026.9.0 in `local/compose.yaml`, and
   `SERVICES` gained `ec2,cloudtrail,ecr`.
 - Logging hardening lives in `logging.tf`: one KMS-encrypted log group

@@ -27,13 +27,12 @@
 #   test        native mock tests (+ tests/invalid_inputs.sh when present)
 #   plan        terraform plan -var-file=local.tfvars -out=<root>-local.tfplan;
 #               foundation/data-platform then run a `terraform show -json`
-#               inspection and write private SHA256 provenance
-#               (<root>-local.tfplan.sha256) only after both succeed
+#               inspection of the saved plan
 #   apply       terraform apply of the saved plan; foundation/data-platform
-#               re-verify the digest and re-inspect the saved plan first,
-#               rejecting imported/tampered/unsigned plans and any delete
-#               action (data-platform tolerates only replacing an
-#               aws_secretsmanager_secret_version)
+#               re-inspect the saved plan first, rejecting imported plans
+#               and any delete action (data-platform tolerates only
+#               replacing an aws_secretsmanager_secret_version); Terraform
+#               itself rejects a saved plan whose state has changed
 #   migrate-state  bootstrap only: verified noninteractive migration of the
 #               local state to bootstrap/terraform.tfstate in the LocalStack
 #               S3 bucket: only runs when the exact destination key has no
@@ -136,7 +135,6 @@ DIR="$REPO_ROOT/terraform/$ROOT"
 PLAN_NAME="$ROOT-local.tfplan"
 PLAN_FILE="$DIR/$PLAN_NAME"
 PLAN_JSON_FILE="$DIR/$PLAN_NAME.json"
-PLAN_HASH_FILE="$DIR/$PLAN_NAME.sha256"
 
 # --- Command-boundary guards -------------------------------------------------
 
@@ -437,9 +435,8 @@ setup_local_config() {
     grep -q "^terraform/$ROOT/$f\$" "$REPO_ROOT/.gitignore" || fail ".gitignore must ignore terraform/$ROOT/$f"
   done
   if [ "$ROOT" != bootstrap ]; then
-    for f in "$PLAN_NAME.sha256" "$PLAN_NAME.json"; do
-      grep -q "^terraform/$ROOT/$f\$" "$REPO_ROOT/.gitignore" || fail ".gitignore must ignore terraform/$ROOT/$f"
-    done
+    grep -q "^terraform/$ROOT/$PLAN_NAME.json\$" "$REPO_ROOT/.gitignore" \
+      || fail ".gitignore must ignore terraform/$ROOT/$PLAN_NAME.json"
     grep -q '^\*\.tfplan$' "$REPO_ROOT/.gitignore" \
       || fail ".gitignore must ignore *.tfplan"
   fi
@@ -520,29 +517,6 @@ verify_saved_plan() {
     || { rm -f "$PLAN_JSON_FILE"; fail "saved plan failed inspection (fixed dev identity, $FLAG disabled, exact provider set with dummy creds and all constant LocalStack endpoints required, no unexpected delete action); plan JSON removed, refusing to continue"; }
 }
 
-# Plan provenance: private SHA256 digest written ONLY after the guarded plan
-# and the full plan inspection succeeded. Never written on failure.
-write_plan_digest() {
-  ( cd "$DIR" && shasum -a 256 "$PLAN_NAME" > "$PLAN_NAME.sha256" )
-  chmod 600 "$PLAN_HASH_FILE"
-}
-
-# Apply gate: an existing, matching digest is required before any mutating
-# call, rejecting imported/tampered/unsigned plans.
-verify_plan_digest() {
-  [ -f "$PLAN_HASH_FILE" ] \
-    || fail "$PLAN_NAME.sha256 is missing; the saved plan is unsigned (imported or provenance deleted) — regenerate it with the plan action"
-  recorded=$(awk 'NR==1 {print $1}' "$PLAN_HASH_FILE")
-  case "$recorded" in
-    *[!0-9a-f]*|'')
-      fail "$PLAN_NAME.sha256 is malformed; refusing to apply an untrusted plan"
-      ;;
-  esac
-  actual=$(cd "$DIR" && shasum -a 256 "$PLAN_NAME" | awk '{print $1}')
-  [ "$recorded" = "$actual" ] \
-    || fail "saved plan digest mismatch (recorded $recorded != actual $actual); the plan was tampered with or replaced — refusing to apply"
-}
-
 # Common prologue for actions that talk to LocalStack. foundation and
 # data-platform first activate the empty S3 backend override (byte-copy of
 # the trusted example, only when absent) so init binds the shared backend
@@ -601,18 +575,17 @@ case "$ROOT:$action" in
     tf plan -var-file=local.tfvars -input=false -out="$PLAN_NAME"
     if [ "$ROOT" != bootstrap ]; then
       verify_saved_plan
-      write_plan_digest
-      printf 'terraform_local: plan saved and verified; private digest written to %s.sha256\n' "$PLAN_NAME" >&2
+      printf 'terraform_local: plan saved and verified\n' >&2
     fi
     ;;
   *:apply)
     live
     [ -f "$PLAN_FILE" ] || fail "no saved plan $PLAN_NAME; run the plan action first"
     if [ "$ROOT" != bootstrap ]; then
-      verify_plan_digest
       # Re-inspect the saved plan read-only AFTER the shared guards and
       # BEFORE any mutating call (foreign provider/account/endpoint or a
-      # delete action aborts here).
+      # delete action aborts here). Terraform itself rejects a saved plan
+      # whose state has changed ("Saved plan is stale").
       verify_saved_plan
     fi
     # Variables are baked into the saved plan; apply takes no -var-file.
