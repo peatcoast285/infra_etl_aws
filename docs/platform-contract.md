@@ -34,6 +34,31 @@ The local profile gives DataHub its own disposable `datahub` PostgreSQL
 database and role; Airflow and the Iceberg catalog remain in the configured
 platform database.
 
+## Terraform bootstrap boundary
+
+The isolated `terraform/bootstrap` root owns only the shared state bucket,
+its KMS key, and associated controls. It starts with local state and migrates
+to `bootstrap/terraform.tfstate` using native S3 lock files. Under the
+governing specification, current local foundation roots may use minimal
+direct resources; the bootstrap-only direct resources are the recorded
+exception in [ADR 0008](ADR/0008-bootstrap-terraform-state.md), and the
+general upstream-module composition policy applies to the FUTURE AWS
+environment roots. Bootstrap adds no logging bucket or lock database.
+
+Current phase (task #11, accepted 2026-10-03): the bootstrap is verified
+**LocalStack-only** through the guarded `make terraform-local-*` surface —
+pinned Terraform 1.16.1 image, fixed account `000000000000`, dummy
+credentials, no host AWS credentials, no destroy/state-push. Local runtime
+evidence covers apply, native S3 lock contention, state migration, zero-change
+plan, and exact-version recovery; see
+[ADR 0009](ADR/0009-local-terraform-acceptance.md) and the
+[runbook](runbooks/terraform-state-bootstrap.md). This is not AWS-runtime
+verification. Upstream module composition for FUTURE AWS environment roots,
+real AWS deployment, and auditing of the pre-existing real AWS account
+(CloudTrail) remain future work, separately authorized, and are not task
+#11/#12 gates; a current LocalStack audit configuration, if delivered, may
+be task #12 work.
+
 ## Release contract
 
 An environment release records an immutable Airflow image digest, source

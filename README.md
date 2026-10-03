@@ -157,3 +157,49 @@ make airflow-ui
 ```
 
 Open <http://localhost:8082>. This avoids Trino's direct local port at 8081.
+
+## Terraform state bootstrap
+
+The isolated [`terraform/bootstrap`](terraform/bootstrap/) root prepares the
+encrypted, versioned Terraform state backend. It is accepted as a
+**LocalStack-only** local phase (task #11, 2026-10-03): the pinned
+`hashicorp/terraform:1.16.1` Docker image runs against the existing local
+LocalStack service with the fixed dummy account `000000000000`, no host AWS
+credentials, and no destroy/state-push actions. This is not real-AWS runtime
+verification. Under the governing specification, current local foundation
+roots may use minimal direct resources; the general upstream-module
+composition policy applies to the FUTURE AWS environment roots, and auditing
+of the pre-existing real AWS account (CloudTrail) plus real deployment remain
+future, separately authorized work (a current LocalStack audit configuration,
+if delivered, would be task #12 scope). See
+[ADR 0009](docs/ADR/0009-local-terraform-acceptance.md) for the acceptance
+decision, [ADR 0008](docs/ADR/0008-bootstrap-terraform-state.md) for the
+bootstrap design, and the
+[bootstrap, migration, and recovery runbook](docs/runbooks/terraform-state-bootstrap.md)
+for the detailed procedure.
+
+With the local platform running (`make up`), the normal
+sequence from the repository root is:
+
+```sh
+make terraform-local-guard          # offline wrapper guard tests
+make terraform-local-check          # LocalStack endpoint + fixed local account
+make terraform-local-init           # init with the default local state
+make terraform-local-validate       # fmt -check + validate
+make terraform-local-test           # native mock tests
+make terraform-local-plan           # saved plan: bootstrap-local.tfplan
+```
+
+Review the saved plan (10 creates, bootstrap root only), then:
+
+```sh
+make terraform-local-apply          # apply the reviewed saved plan
+make terraform-local-migrate-state  # verified migration to LocalStack S3
+make terraform-local-plan-check     # zero-change plan; must exit 0
+```
+
+If the LocalStack bucket already holds remote state, do not rerun a fresh
+bootstrap; follow the runbook's stop-and-preserve and
+existing-checkout-reuse steps. Generated state/plan/snapshot files are
+owner-only (`umask 077`) and git-ignored — plaintext with restricted
+permissions, not encrypted.

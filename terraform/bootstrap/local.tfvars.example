@@ -1,0 +1,13 @@
+# LOCALSTACK-ONLY inputs for the bootstrap root (task #11).
+#
+# Usage: scripts/terraform_local.sh copies this file to the git-ignored
+# terraform/bootstrap/local.tfvars and passes -var-file=local.tfvars only on
+# the local plan and test commands (init and validate take no var file).
+#
+# The account ID is the fixed LocalStack dummy account. The wrapper rejects
+# any other value, so this root cannot plan or apply against a real account.
+account_id     = "000000000000"
+owner          = "platform-owner"
+aws_region     = "us-east-1"
+project        = "qt-data"
+classification = "confidential"

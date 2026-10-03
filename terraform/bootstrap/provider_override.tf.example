@@ -1,0 +1,44 @@
+# LOCALSTACK-ONLY provider override for the bootstrap root (task #11).
+#
+# Usage: scripts/terraform_local.sh materializes this file as the git-ignored
+# terraform/bootstrap/provider_override.tf (only when absent). Files named
+# *_override.tf are Terraform override files; this block is self-contained so
+# the merged result does not depend on merge details.
+#
+# This override is intentionally local-only:
+# - dummy test/test credentials, fixed LocalStack endpoint, no shared
+#   credentials file, no profile, no EC2/ECS metadata fallback;
+# - allowed_account_ids stays [var.account_id]; with local.tfvars.example
+#   pinned to 000000000000 the provider rejects any real AWS account;
+# - it does NOT weaken any AWS-intended check in providers.tf or main.tf:
+#   bucket policies, KMS policy, and prevent_destroy guards are unchanged.
+#
+# Known local semantics limitation: LocalStack accepts the TLS/encryption
+# bucket-policy documents but enforces them only nominally over plain HTTP.
+# A clean local apply is NOT AWS-runtime verification.
+provider "aws" {
+  region              = var.aws_region
+  allowed_account_ids = [var.account_id]
+
+  access_key = "test"
+  secret_key = "test"
+
+  # Forbid credential fallback outside the dummy pair above.
+  ec2_metadata_service_endpoint = null
+  profile                       = null
+  shared_credentials_files      = []
+  skip_metadata_api_check       = true
+
+  # LocalStack serves S3 over HTTP with path-style addressing.
+  s3_use_path_style = true
+
+  # Explicit endpoints for every service this root uses; there is no
+  # route to real AWS from this configuration.
+  endpoints {
+    iam       = "http://localstack:4566"
+    kms       = "http://localstack:4566"
+    s3        = "http://localstack:4566"
+    s3control = "http://localstack:4566"
+    sts       = "http://localstack:4566"
+  }
+}

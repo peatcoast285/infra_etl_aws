@@ -6,6 +6,14 @@
 *.key
 *.tfvars
 !*.tfvars.example
+terraform/bootstrap/backend.s3.tfbackend
+terraform/bootstrap/backend_override.tf
+terraform/bootstrap/local.tfvars
+terraform/bootstrap/provider_override.tf
+terraform/bootstrap/backend.local.tfbackend
+*.tfplan
+terraform/bootstrap/*-migration.tfstate
+terraform/bootstrap/state-*.tfstate
 
 # Terraform local state and providers
 .terraform/

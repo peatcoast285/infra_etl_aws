@@ -1,11 +1,20 @@
 services:
   localstack:
     image: localstack/localstack-pro:2026.3.0
+    networks:
+      default:
+        # AWS provider 6.66.0 S3 Control (ListTagsForResource) addresses the
+        # endpoint with the account ID prefix (http://000000000000.localstack:4566),
+        # so Docker DNS must resolve that hostname to this service.
+        aliases:
+          - 000000000000.localstack
     ports:
       - "4566:4566"
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:?Set LOCALSTACK_AUTH_TOKEN in local/.env}
-      SERVICES: s3,glue,secretsmanager,kms,sts,logs
+      # iam,s3control added for the LocalStack-only Terraform bootstrap
+      # (aws_iam_policy and S3 ownership/public-access controls).
+      SERVICES: s3,glue,secretsmanager,kms,sts,logs,iam,s3control
       AWS_DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test

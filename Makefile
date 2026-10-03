@@ -1,7 +1,55 @@
-.PHONY: validate up full-up health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
+.PHONY: validate terraform-validate terraform-local-guard terraform-local-check terraform-local-init terraform-local-validate terraform-local-test terraform-local-plan terraform-local-apply terraform-local-migrate-state terraform-local-plan-check up full-up health gitops-check down reset airflow-up airflow-ui grafana-ui prometheus-management-ui prometheus-data-ui datahub-ui fluent-bit-data-logs fluent-bit-management-logs cloudwatch-logs
 
 validate:
 	./scripts/validate.sh
+
+# LocalStack-only Terraform bootstrap surface (task #11). Safe local-only by
+# default; no real AWS credentials, endpoints, or accounts are accepted.
+# Ordered local sequence:
+#   make terraform-local-guard          # offline wrapper guard tests
+#   make terraform-local-check          # LocalStack endpoint + account 000000000000
+#   make terraform-local-init           # init with default local state
+#   make terraform-local-validate       # fmt -check + plain validate (no var file, no TF_VAR_*)
+#   make terraform-local-test           # native mock tests
+#   make terraform-local-plan           # plan -var-file=local.tfvars -out=bootstrap-local.tfplan
+#   make terraform-local-apply          # apply the saved plan
+#   make terraform-local-migrate-state  # verified noninteractive migration to LocalStack S3
+#   make terraform-local-plan-check     # must exit 0 (no drift) after migration
+terraform-local-guard:
+	sh ./scripts/test_terraform_local.sh
+
+terraform-local-check:
+	./scripts/terraform_local.sh check
+
+terraform-local-init:
+	./scripts/terraform_local.sh init-local
+
+terraform-local-validate:
+	./scripts/terraform_local.sh validate
+
+terraform-local-test:
+	./scripts/terraform_local.sh test
+
+terraform-local-plan:
+	./scripts/terraform_local.sh plan
+
+terraform-local-apply:
+	./scripts/terraform_local.sh apply
+
+terraform-local-migrate-state:
+	./scripts/terraform_local.sh migrate-state
+
+terraform-local-plan-check:
+	./scripts/terraform_local.sh plan-check
+
+terraform-validate:
+	set -eu; \
+	work_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/qt-data-terraform.XXXXXX"); \
+	trap 'rm -rf "$$work_dir"' EXIT; \
+	TF_DATA_DIR="$$work_dir" "$${TERRAFORM:-terraform}" -chdir=terraform/bootstrap init -backend=false -lockfile=readonly; \
+	TF_DATA_DIR="$$work_dir" "$${TERRAFORM:-terraform}" -chdir=terraform/bootstrap fmt -check -recursive; \
+	TF_DATA_DIR="$$work_dir" "$${TERRAFORM:-terraform}" -chdir=terraform/bootstrap validate; \
+	TF_DATA_DIR="$$work_dir" "$${TERRAFORM:-terraform}" -chdir=terraform/bootstrap test
 
 up:
 	./scripts/up.sh
