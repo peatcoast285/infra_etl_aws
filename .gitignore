@@ -40,5 +40,5 @@ crash.log
 #Agens
 AGENTS.md
 CLAUDE.md
-.agent/
+.agents/
 .claude/
