@@ -17,7 +17,7 @@ metadata:
   namespace: argocd
 spec:
   sourceRepos:
-    - git://git-server/infra_qt_data
+    - git://git-server/infra_qt
     - https://airflow.apache.org
   destinations:
     - namespace: airflow
@@ -30,7 +30,7 @@ metadata:
   namespace: argocd
 spec:
   sourceRepos:
-    - git://git-server/infra_qt_data
+    - git://git-server/infra_qt
   destinations:
     - namespace: trino
       server: https://k3d-qt-data-server-0:6443
@@ -42,7 +42,7 @@ metadata:
   namespace: argocd
 spec:
   sourceRepos:
-    - git://git-server/infra_qt_data
+    - git://git-server/infra_qt
     - https://helm.datahubproject.io
   destinations:
     - namespace: datahub
@@ -55,7 +55,7 @@ metadata:
   namespace: argocd
 spec:
   sourceRepos:
-    - git://git-server/infra_qt_data
+    - git://git-server/infra_qt
     - https://prometheus-community.github.io/helm-charts
     - https://fluent.github.io/helm-charts
     - https://grafana.github.io/helm-charts
@@ -89,7 +89,7 @@ metadata:
   namespace: argocd
 spec:
   sourceRepos:
-    - git://git-server/infra_qt_data
+    - git://git-server/infra_qt
   destinations:
     - namespace: airflow
       server: https://k3d-qt-data-server-0:6443

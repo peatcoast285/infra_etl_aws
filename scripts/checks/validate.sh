@@ -49,7 +49,7 @@ kubectl kustomize gitops/dev/observability >/dev/null
 kubectl kustomize gitops/dev/observability-data >/dev/null
 grep -q 'targetRevision: 1.22.0' gitops/dev/bootstrap/applications.yaml
 grep -q 'selfHeal: true' gitops/dev/bootstrap/applications.yaml
-grep -q 'git://git-server/infra_qt_data' gitops/dev/bootstrap/projects.yaml
+grep -q 'git://git-server/infra_qt' gitops/dev/bootstrap/projects.yaml
 ! grep -R -q 'name: argocd$' gitops/dev/bootstrap/applications.yaml
 grep -q '10.9.1' scripts/full-up.sh
 grep -q 'kube-prometheus-stack' gitops/dev/bootstrap/applications.yaml

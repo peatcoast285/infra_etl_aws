@@ -175,7 +175,7 @@ kubectl --context k3d-qt-management -n argocd annotate application trino argocd.
 ```
 
 Argo reads **committed revisions of the local `dev` branch** through
-`git://git-server/infra_qt_data`; saving a file or committing to another
+`git://git-server/infra_qt`; saving a file or committing to another
 branch changes nothing. Commit to `dev` to deploy (no GitHub push needed);
 auto-sync, self-heal, and prune are on, so ad hoc `kubectl edit` is reverted
 and removals in Git delete resources. Roll back by reverting the commit.
