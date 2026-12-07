@@ -1,4 +1,5 @@
 # Secrets and local environment files
+local/.runtime/
 .env
 .env.*
 !.env.example
@@ -6,6 +7,32 @@
 *.key
 *.tfvars
 !*.tfvars.example
+terraform/bootstrap/backend.s3.tfbackend
+terraform/bootstrap/backend_override.tf
+terraform/bootstrap/local.tfvars
+terraform/bootstrap/provider_override.tf
+terraform/bootstrap/backend.local.tfbackend
+*.tfplan
+terraform/bootstrap/*-migration.tfstate
+terraform/bootstrap/state-*.tfstate
+
+# Generated local-only foundation configs, plan provenance, and states (task #12)
+terraform/foundation/backend_override.tf
+terraform/foundation/local.tfvars
+terraform/foundation/provider_override.tf
+terraform/foundation/backend.local.tfbackend
+terraform/foundation/foundation-local.tfplan
+terraform/foundation/foundation-local.tfplan.json
+terraform/foundation/state-*.tfstate
+
+# Generated local-only data-platform configs, plan provenance, and states (task #13)
+terraform/data-platform/backend_override.tf
+terraform/data-platform/local.tfvars
+terraform/data-platform/provider_override.tf
+terraform/data-platform/backend.local.tfbackend
+terraform/data-platform/data-platform-local.tfplan
+terraform/data-platform/data-platform-local.tfplan.json
+terraform/data-platform/state-*.tfstate
 
 # Terraform local state and providers
 .terraform/
@@ -17,3 +44,9 @@ crash.log
 .DS_Store
 .idea/
 .vscode/
+
+#Agens
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/

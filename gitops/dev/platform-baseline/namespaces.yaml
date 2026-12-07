@@ -1,0 +1,78 @@
+# Pod Security Admission labels for the four application namespaces of the
+# k3d-qt-data cluster (k3s v1.35). The admission mode is pinned to the explicit
+# Kubernetes minor v1.35 instead of `latest` so the profile a namespace is held
+# to does not silently change when the cluster is upgraded.
+#
+# `airflow`, `trino` and `datahub` pass the baseline profile against the pods
+# that run today, so baseline is enforced there. `warn` and `audit` stay on
+# restricted everywhere: they never reject a pod, they only report the gap in
+# the API response and in the audit log.
+#
+# The namespaces already exist (Argo CD creates each app's destination
+# namespace). This app takes ownership of the objects and therefore of the
+# labels; the other apps keep deploying into them unchanged.
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    # Never delete a namespace when this app is pruned or removed.
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+  name: airflow
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.35
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.35
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.35
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    # Never delete a namespace when this app is pruned or removed.
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+  name: trino
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.35
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.35
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.35
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    # Never delete a namespace when this app is pruned or removed.
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+  name: datahub
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.35
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.35
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.35
+---
+# Explicit exception: `monitoring` cannot enforce baseline. The node-level
+# agents need host access - fluent-bit mounts /var/log and
+# /var/lib/docker/containers as hostPath volumes to ship container logs, and
+# node-exporter runs on the host network with a hostPort and hostPath mounts to
+# expose node metrics. Both are rejected by baseline, so this namespace enforces
+# privileged and keeps restricted as warn/audit to record the drift.
+apiVersion: v1
+kind: Namespace
+metadata:
+  annotations:
+    # Never delete a namespace when this app is pruned or removed.
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: v1.35
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.35
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.35

@@ -1,0 +1,21 @@
+# DEV environment contract (task #12). Values are fixed by the platform
+# specification. In the current phase dev is the LocalStack-applied variant
+# (see local.tfvars.example for the local dummy overlay); this file is the
+# future AWS-phase dev contract and is never applied against real AWS now.
+#
+# Budget amount/email are DUMMY placeholders in this committed example;
+# real values are mandatory deployment inputs for any future AWS apply.
+
+environment          = "dev"
+vpc_cidr             = "10.10.0.0/16"
+availability_zones   = ["us-east-1a", "us-east-1b"]
+aws_region           = "us-east-1"
+project              = "qt-data"
+classification       = "confidential"
+
+# Mandatory budget inputs — dummy values only in committed examples.
+budget_amount             = 100
+budget_notification_email = "budgets@example.invalid"
+
+# LocalStack 2026.3.0: Budgets API unsupported; keep false for local apply.
+enable_budgets_api = false

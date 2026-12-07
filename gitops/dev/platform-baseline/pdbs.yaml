@@ -1,0 +1,54 @@
+# Disruption budgets for the single-replica core services. maxUnavailable: 1 is
+# used on purpose: a voluntary disruption such as a node drain or a kubectl
+# rollout restart is never blocked locally, while the budget still counts as an
+# explicit, queryable statement of which services matter and still prevents a
+# drain from taking more than one replica of a scaled-up service at a time.
+#
+# Selectors match the pods as they are labelled by the Helm charts today.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: airflow-scheduler
+  namespace: airflow
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      component: scheduler
+      release: airflow
+      tier: airflow
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: airflow-api-server
+  namespace: airflow
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      component: api-server
+      release: airflow
+      tier: airflow
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: trino
+  namespace: trino
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: trino
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: datahub-gms
+  namespace: datahub
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: datahub-gms

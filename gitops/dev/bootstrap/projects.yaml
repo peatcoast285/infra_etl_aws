@@ -1,0 +1,104 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: argocd
+spec:
+  sourceRepos: []
+  destinations: []
+  namespaceResourceBlacklist:
+    - group: '*'
+      kind: '*'
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: airflow
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_etl_aws
+    - https://airflow.apache.org
+  destinations:
+    - namespace: airflow
+      server: https://k3d-qt-data-server-0:6443
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: trino
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_etl_aws
+  destinations:
+    - namespace: trino
+      server: https://k3d-qt-data-server-0:6443
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: datahub
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_etl_aws
+    - https://helm.datahubproject.io
+  destinations:
+    - namespace: datahub
+      server: https://k3d-qt-data-server-0:6443
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: observability
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_etl_aws
+    - https://prometheus-community.github.io/helm-charts
+    - https://fluent.github.io/helm-charts
+    - https://grafana.github.io/helm-charts
+  destinations:
+    - namespace: monitoring
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: kube-system
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: monitoring
+      server: https://kubernetes.default.svc
+    - namespace: kube-system
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+---
+# platform-baseline owns the data cluster's application namespaces (Pod
+# Security Admission labels) and their NetworkPolicies, LimitRanges and PDBs.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-baseline
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-server/infra_etl_aws
+  destinations:
+    - namespace: airflow
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: trino
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: datahub
+      server: https://k3d-qt-data-server-0:6443
+    - namespace: monitoring
+      server: https://k3d-qt-data-server-0:6443
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace

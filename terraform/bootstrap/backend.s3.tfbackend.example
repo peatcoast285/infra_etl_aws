@@ -1,0 +1,7 @@
+bucket       = "REPLACE-project-shared-ACCOUNT-terraform-state"
+key          = "bootstrap/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+kms_key_id   = "REPLACE-state-key-arn"
+use_lockfile = true
+allowed_account_ids = ["REPLACE-account-id"]

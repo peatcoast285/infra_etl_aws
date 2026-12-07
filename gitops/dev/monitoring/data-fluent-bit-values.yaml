@@ -1,0 +1,88 @@
+clusterName: qt-data
+daemonSetVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+  - name: varlibdockercontainers
+    hostPath:
+      path: /var/lib/docker/containers
+daemonSetVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+  - name: varlibdockercontainers
+    mountPath: /var/lib/docker/containers
+    readOnly: true
+env:
+  - name: AWS_ACCESS_KEY_ID
+    value: test
+  - name: AWS_SECRET_ACCESS_KEY
+    value: test
+config:
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*.log
+        multiline.parser docker, cri
+        Tag kube.*
+        Mem_Buf_Limit 5MB
+        Skip_Long_Lines On
+        Refresh_Interval 1
+
+    [INPUT]
+        Name systemd
+        Tag host.*
+        Systemd_Filter _SYSTEMD_UNIT=kubelet.service
+        Read_From_Tail On
+
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log On
+        Keep_Log Off
+        K8S-Logging.Parser On
+        K8S-Logging.Exclude On
+
+    [FILTER]
+        Name rewrite_tag
+        Match kube.*
+        Rule $kubernetes['namespace_name'] ^kube-system$ host.$TAG false
+
+  outputs: |
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match kube.*
+        region us-east-1
+        endpoint localstack.
+        port 4566
+        tls Off
+        log_group_name /qt-data/qt-data/workloads
+        log_stream_prefix fluent-bit-
+        auto_create_group true
+
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match host.*
+        region us-east-1
+        endpoint localstack.
+        port 4566
+        tls Off
+        log_group_name /qt-data/qt-data/platform
+        log_stream_prefix fluent-bit-
+        auto_create_group true
+
+    [OUTPUT]
+        Name loki
+        Match kube.*
+        host k3d-qt-management-server-0
+        port 30100
+        labels cluster=qt-data,namespace=$kubernetes['namespace_name'],pod=$kubernetes['pod_name'],container=$kubernetes['container_name']
+        line_format json
+
+    [OUTPUT]
+        Name loki
+        Match host.*
+        host k3d-qt-management-server-0
+        port 30100
+        labels cluster=qt-data,namespace=kube-system
+        line_format json

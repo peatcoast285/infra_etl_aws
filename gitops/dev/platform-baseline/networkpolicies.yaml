@@ -1,0 +1,576 @@
+# Default-deny plus the minimal allow rules for the four application namespaces
+# of the k3d-qt-data cluster. The k3s network policy controller enforces these,
+# so every flow the platform actually uses has to appear here.
+#
+# Networks referenced below (observed on the local cluster):
+#   172.19.0.0/16  docker network `qt-data`. Node IPs live here, and so do the
+#                  out-of-cluster containers: postgres:5432, localstack:4566,
+#                  Loki NodePort 30100 on the management node, kube API 6443,
+#                  kubelet 10250, node-exporter 9100. Docker IPs are dynamic, so
+#                  the whole /16 is used as the ipBlock.
+#   10.42.0.0/16   k3s pod CIDR.
+#   10.43.0.0/16   k3s service CIDR. The API service is 10.43.0.1:443 and is
+#                  DNATed to the node on 6443, so both are allowed wherever the
+#                  kube API is needed: which of the two a policy has to match
+#                  depends on whether the controller evaluates pre- or
+#                  post-DNAT.
+#
+# In-cluster traffic is always selected by namespace + pod label, never by
+# service ClusterIP, because kube-proxy rewrites the destination before the
+# policy is evaluated.
+
+# ---------------------------------------------------------------------------
+# airflow
+# ---------------------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# Every namespace needs DNS; CoreDNS lives in kube-system and is selected by
+# its pod label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-dns
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# api-server, scheduler, dag-processor and the KubernetesExecutor worker pods
+# all talk to each other; in Airflow 3 the workers and the scheduler call the
+# api-server execution API on 8080.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internal
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {}
+  egress:
+    - to:
+        - podSelector: {}
+---
+# Metadata DB and object storage / secrets / logs: the postgres container and
+# LocalStack both sit on the docker network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-datastores
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+      ports:
+        - protocol: TCP
+          port: 5432 # postgres (TLS)
+        - protocol: TCP
+          port: 4566 # localstack: S3, Glue, Secrets Manager, CloudWatch Logs, KMS, STS
+---
+# KubernetesExecutor creates and watches worker pods, so the scheduler and the
+# api-server need the kube API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-kube-api
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+      ports:
+        - protocol: TCP
+          port: 6443
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.1/32
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# DAG tasks query Trino and publish OpenLineage events to DataHub GMS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-trino-datahub
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: trino
+          podSelector:
+            matchLabels:
+              app: trino
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: datahub
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: datahub-gms
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Prometheus scrapes the Airflow components. The exact metrics port per
+# component is not pinned down here, so the rule allows the Prometheus pods to
+# reach the namespace rather than guessing a wrong port list.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-prometheus
+  namespace: airflow
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+
+# ---------------------------------------------------------------------------
+# trino
+# ---------------------------------------------------------------------------
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: trino
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-dns
+  namespace: trino
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# Airflow tasks run SQL over HTTP, and the DataHub ingestion recipe
+# (gitops/dev/datahub-ingestion/resources.yaml) points at
+# trino.trino.svc.cluster.local:8080.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-http
+  namespace: trino
+spec:
+  podSelector:
+    matchLabels:
+      app: trino
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: airflow
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: datahub
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Iceberg JDBC catalog in postgres and the S3 warehouse in LocalStack.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-datastores
+  namespace: trino
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 4566
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-prometheus
+  namespace: trino
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+
+# ---------------------------------------------------------------------------
+# datahub
+# ---------------------------------------------------------------------------
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: datahub
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-dns
+  namespace: datahub
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# gms <-> frontend <-> opensearch, plus the system-update Jobs and the ingestion
+# CronJobs reaching gms.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internal
+  namespace: datahub
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {}
+  egress:
+    - to:
+        - podSelector: {}
+---
+# gms uses postgres (metadata + pgqueue) and opensearch; the ingestion jobs and
+# gms reach LocalStack, and the trino recipe queries Trino.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-datastores
+  namespace: datahub
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 4566
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: trino
+          podSelector:
+            matchLabels:
+              app: trino
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# Airflow publishes OpenLineage events to gms over its REST endpoint.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-gms-from-airflow
+  namespace: datahub
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: datahub-gms
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: airflow
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-prometheus
+  namespace: datahub
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+
+# ---------------------------------------------------------------------------
+# monitoring
+# ---------------------------------------------------------------------------
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-dns
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# Prometheus -> alertmanager, operator -> Prometheus/Alertmanager config
+# reloads, operator -> kube-state-metrics, fluent-bit health endpoint.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internal
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {}
+  egress:
+    - to:
+        - podSelector: {}
+---
+# Prometheus scrapes every workload in the cluster (ServiceMonitors and
+# PodMonitors across all four namespaces), so its egress cannot be narrowed to
+# a port list.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-scrape-all-pods
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector: {}
+---
+# Node-level and out-of-cluster targets on the docker network: kube API 6443
+# (Prometheus service discovery, kube-state-metrics, prometheus-operator and
+# the fluent-bit kubernetes filter), kubelet 10250 (Prometheus scrapes the
+# kubelet and cAdvisor), node-exporter 9100, Loki NodePort 30100 on the
+# management node (fluent-bit), LocalStack 4566 (fluent-bit CloudWatch Logs
+# output), postgres 5432 (postgres-exporter). 10.43.0.1:443 is the in-cluster
+# API service before DNAT.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-external
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+      ports:
+        - protocol: TCP
+          port: 6443
+        - protocol: TCP
+          port: 10250
+        - protocol: TCP
+          port: 9100
+        - protocol: TCP
+          port: 30100
+        - protocol: TCP
+          port: 4566
+        - protocol: TCP
+          port: 5432
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.1/32
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# Grafana in the management cluster scrapes Prometheus through NodePort 30090.
+# NodePort traffic can arrive SNATed either from a node IP on the docker network
+# or from the pod CIDR gateway, so both ranges are allowed on 9090.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-prometheus-nodeport
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+        - ipBlock:
+            cidr: 10.42.0.0/16
+      ports:
+        - protocol: TCP
+          port: 9090
+---
+# The prometheus-operator admission webhook is called by the API server, so the
+# peer is a node IP. The webhook Service is on 443 and forwards to the
+# operator's own https port, which kube-proxy DNATs before the policy sees the
+# packet: that is 10250 when the chart's `prometheusOperator.tls` is enabled
+# (`internalPort: 10250`, the kube-prometheus-stack default) and 8080 when it is
+# not, so both are allowed plus 443. The rule selects every pod in the
+# namespace because the operator's pod labels are chart-generated and not
+# pinned in the observed facts - a selector that matched nothing would silently
+# drop admission calls and break PrometheusRule/AlertmanagerConfig syncs. These
+# three ports are the only ones opened, and only to the node network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-operator-webhook
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 172.19.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 10250

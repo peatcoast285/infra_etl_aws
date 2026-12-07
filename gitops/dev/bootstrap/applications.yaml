@@ -1,0 +1,324 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: airflow
+  namespace: argocd
+spec:
+  project: airflow
+  sources:
+    - repoURL: https://airflow.apache.org
+      chart: airflow
+      targetRevision: 1.22.0
+      helm:
+        releaseName: airflow
+        valueFiles:
+          - $values/airflow/values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: airflow
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trino
+  namespace: argocd
+spec:
+  project: trino
+  source:
+    repoURL: git://git-server/infra_etl_aws
+    targetRevision: dev
+    path: gitops/dev/trino
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: trino
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datahub-prerequisites
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: datahub
+  sources:
+    - repoURL: https://helm.datahubproject.io
+      chart: datahub-prerequisites
+      targetRevision: 0.3.0
+      helm:
+        releaseName: datahub-prerequisites
+        valueFiles:
+          - $values/gitops/dev/datahub/prerequisites-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: datahub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datahub
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: datahub
+  sources:
+    - repoURL: https://helm.datahubproject.io
+      chart: datahub
+      targetRevision: 1.1.4
+      helm:
+        releaseName: datahub
+        valueFiles:
+          - $values/gitops/dev/datahub/datahub-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: datahub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datahub-ingestion
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: datahub
+  source:
+    repoURL: git://git-server/infra_etl_aws
+    targetRevision: dev
+    path: gitops/dev/datahub-ingestion
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: datahub
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-data
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: prometheus-operator-crds
+      targetRevision: 32.0.0
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 91.4.1
+      helm:
+        releaseName: observability-data
+        valueFiles:
+          - $values/gitops/dev/monitoring/data-prometheus-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-management
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: prometheus-operator-crds
+      targetRevision: 32.0.0
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 91.4.1
+      helm:
+        releaseName: observability-management
+        valueFiles:
+          - $values/gitops/dev/monitoring/management-prometheus-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fluent-bit-data
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://fluent.github.io/helm-charts
+      chart: fluent-bit
+      targetRevision: 0.58.2
+      helm:
+        releaseName: fluent-bit-data
+        valueFiles:
+          - $values/gitops/dev/monitoring/data-fluent-bit-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fluent-bit-management
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://fluent.github.io/helm-charts
+      chart: fluent-bit
+      targetRevision: 0.58.2
+      helm:
+        releaseName: fluent-bit-management
+        valueFiles:
+          - $values/gitops/dev/monitoring/management-fluent-bit-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: loki
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: loki
+      targetRevision: 7.3.0
+      helm:
+        releaseName: loki
+        valueFiles:
+          - $values/gitops/dev/monitoring/loki-values.yaml
+    - repoURL: git://git-server/infra_etl_aws
+      targetRevision: dev
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-dashboards
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: git://git-server/infra_etl_aws
+    targetRevision: dev
+    path: gitops/dev/observability
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability-exporters
+  namespace: argocd
+spec:
+  project: observability
+  source:
+    repoURL: git://git-server/infra_etl_aws
+    targetRevision: dev
+    path: gitops/dev/observability-data
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+# Sync-wave -1 runs this app before every other app (the rest are at the
+# implicit wave 0 or at waves 1-3), so the four application namespaces exist
+# with their Pod Security Admission labels, default-deny network policies,
+# LimitRanges and PodDisruptionBudgets before any workload is deployed.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-baseline
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform-baseline
+  source:
+    repoURL: git://git-server/infra_etl_aws
+    targetRevision: dev
+    path: gitops/dev/platform-baseline
+  destination:
+    server: https://k3d-qt-data-server-0:6443
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

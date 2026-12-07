@@ -1,0 +1,69 @@
+# LOCALSTACK-ONLY provider override for the data-platform root (task #13).
+#
+# Usage: the local wrapper materializes this file as the git-ignored
+# terraform/data-platform/provider_override.tf (only when absent). Files named
+# *_override.tf are Terraform override files; the aws provider block below
+# is self-contained, and the data block replaces the committed
+# terraform_remote_state `config` wholesale (override replaces attributes).
+#
+# This override is intentionally local-only:
+# - dummy test/test credentials, fixed LocalStack endpoint, no shared
+#   credentials file, no profile, no EC2/ECS metadata fallback;
+# - allowed_account_ids stays [var.account_id]; with local.tfvars pinned to
+#   000000000000 the provider rejects any real AWS account;
+# - explicit endpoints cover EVERY service applied here (EC2, EKS, IAM, KMS,
+#   S3, Secrets Manager, STS). RDS and CloudWatch are not listed: their
+#   resources exist only behind var.enable_rds_api, which the wrapper pins
+#   to false, so there is no route to real AWS from this configuration;
+# - the foundation remote state is read from the shared LocalStack S3
+#   bucket at the dev foundation key with the same dummy credentials.
+#
+# A clean local apply is NOT AWS-runtime verification: Secrets Manager, KMS
+# and EKS behavior is emulated, and RDS is not emulated at all. LocalStack
+# EKS cannot attach node-group launch templates, so local.tfvars keeps
+# enable_node_launch_template false.
+provider "aws" {
+  region              = var.aws_region
+  allowed_account_ids = [var.account_id]
+
+  access_key = "test"
+  secret_key = "test"
+
+  # Forbid credential fallback outside the dummy pair above.
+  ec2_metadata_service_endpoint = null
+  profile                       = null
+  shared_credentials_files      = []
+  skip_metadata_api_check       = true
+
+  # LocalStack serves S3 over HTTP with path-style addressing.
+  s3_use_path_style = true
+
+  endpoints {
+    ec2            = "http://localstack:4566"
+    eks            = "http://localstack:4566"
+    iam            = "http://localstack:4566"
+    kms            = "http://localstack:4566"
+    s3             = "http://localstack:4566"
+    secretsmanager = "http://localstack:4566"
+    sts            = "http://localstack:4566"
+  }
+}
+
+data "terraform_remote_state" "foundation" {
+  backend = "s3"
+
+  config = {
+    bucket                  = "qt-data-shared-000000000000-terraform-state"
+    key                     = "dev/foundation/terraform.tfstate"
+    region                  = "us-east-1"
+    use_path_style          = true
+    access_key              = "test"
+    secret_key              = "test"
+    allowed_account_ids     = ["000000000000"]
+    skip_metadata_api_check = true
+    endpoints = {
+      s3  = "http://localstack:4566"
+      sts = "http://localstack:4566"
+    }
+  }
+}

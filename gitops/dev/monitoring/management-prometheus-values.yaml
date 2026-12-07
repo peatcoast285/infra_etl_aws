@@ -1,0 +1,47 @@
+grafana:
+  admin:
+    existingSecret: observability-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  replicas: 1
+  persistence:
+    enabled: true
+    type: sts
+    size: 10Gi
+  sidecar:
+    datasources:
+      defaultDatasourceEnabled: false
+  additionalDataSources:
+    - name: management-prometheus
+      uid: management-prometheus
+      type: prometheus
+      access: proxy
+      url: http://observability-management-k-prometheus:9090
+      isDefault: true
+    - name: data-prometheus
+      uid: data-prometheus
+      type: prometheus
+      access: proxy
+      url: http://k3d-qt-data-server-0:30090
+    - name: loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100
+crds:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          resources:
+            requests:
+              storage: 30Gi

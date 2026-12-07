@@ -1,0 +1,72 @@
+clusterName: qt-management
+daemonSetVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+  - name: varlibdockercontainers
+    hostPath:
+      path: /var/lib/docker/containers
+daemonSetVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+  - name: varlibdockercontainers
+    mountPath: /var/lib/docker/containers
+    readOnly: true
+env:
+  - name: AWS_ACCESS_KEY_ID
+    value: test
+  - name: AWS_SECRET_ACCESS_KEY
+    value: test
+config:
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log On
+        Keep_Log Off
+        K8S-Logging.Parser On
+        K8S-Logging.Exclude On
+
+    [FILTER]
+        Name rewrite_tag
+        Match kube.*
+        Rule $kubernetes['namespace_name'] ^kube-system$ host.$TAG false
+
+  outputs: |
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match kube.*
+        region us-east-1
+        endpoint localstack.
+        port 4566
+        tls Off
+        log_group_name /qt-data/qt-management/workloads
+        log_stream_prefix fluent-bit-
+        auto_create_group true
+
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match host.*
+        region us-east-1
+        endpoint localstack.
+        port 4566
+        tls Off
+        log_group_name /qt-data/qt-management/platform
+        log_stream_prefix fluent-bit-
+        auto_create_group true
+
+    [OUTPUT]
+        Name loki
+        Match kube.*
+        host loki.monitoring.svc.cluster.local
+        port 3100
+        labels cluster=qt-management,namespace=$kubernetes['namespace_name'],pod=$kubernetes['pod_name'],container=$kubernetes['container_name']
+        line_format json
+
+    [OUTPUT]
+        Name loki
+        Match host.*
+        host loki.monitoring.svc.cluster.local
+        port 3100
+        labels cluster=qt-management,namespace=kube-system
+        line_format json

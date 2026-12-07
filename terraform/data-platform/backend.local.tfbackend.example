@@ -1,0 +1,36 @@
+# LOCALSTACK-ONLY S3 backend configuration for the data-platform root
+# (task #13). The dev data-platform state lives at
+# dev/data-platform/terraform.tfstate in the SHARED bootstrap state bucket;
+# the bootstrap key and its resources are never touched.
+#
+# Usage: the future local wrapper materializes this file as the git-ignored
+# backend.local.tfbackend, then replaces kms_key_id with the ACTUAL key ARN
+# taken from the strictly verified bootstrap LOCAL backend config — the
+# operations design deliberately avoids reading or mounting bootstrap
+# state, so the wrapper must NOT invoke a raw unguarded
+# `terraform -chdir=terraform/bootstrap output` command. The wrapper
+# verifies the substituted value is a concrete key ARN before any init.
+# The placeholder below must never be an alias: the shared bucket's
+# DenyWrongKmsKey policy matches on the real bootstrap aws_kms_key.state
+# ARN, and S3 applies SSE-KMS server-side. The S3 backend has no KMS
+# endpoint/client option, so endpoints keeps only s3 and sts. Every field
+# other than kms_key_id is fixed as written here.
+#
+# Native S3 lock files only; there is deliberately no DynamoDB table.
+# Dummy test/test credentials only; account is fixed to 000000000000.
+bucket                  = "qt-data-shared-000000000000-terraform-state"
+key                     = "dev/data-platform/terraform.tfstate"
+region                  = "us-east-1"
+encrypt                 = true
+kms_key_id              = "GENERATE-FROM-BOOTSTRAP-LOCAL-BACKEND-CONFIG-state_key_arn"
+use_lockfile            = true
+use_path_style          = true
+access_key              = "test"
+secret_key              = "test"
+allowed_account_ids     = ["000000000000"]
+skip_metadata_api_check = true
+
+endpoints = {
+  s3  = "http://localstack:4566"
+  sts = "http://localstack:4566"
+}

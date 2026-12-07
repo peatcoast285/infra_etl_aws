@@ -1,0 +1,30 @@
+# PROD environment contract (task #12). Values are fixed by the platform
+# specification. Prod is NEVER applied in the current phase: it is
+# validated statically (fmt/validate/lint/scan) and through native mocked
+# contract tests only. Any future AWS apply requires separate
+# authorization and real deployment inputs.
+#
+# account_id, owner, budget amount, and notification email are mandatory
+# real deployment inputs; the values below are placeholders, not defaults.
+
+environment          = "prod"
+vpc_cidr             = "10.20.0.0/16"
+availability_zones   = ["us-east-1a", "us-east-1b", "us-east-1c"]
+aws_region           = "us-east-1"
+project              = "qt-data"
+classification       = "confidential"
+
+# Mandatory budget inputs — placeholder values only in committed examples.
+# Replace with the real amount and a real recipient before any AWS phase.
+budget_amount             = 1000
+budget_notification_email = "budgets@example.invalid"
+
+# The Budgets API is a real AWS capability; enable only in a future
+# authorized AWS phase, never against LocalStack.
+enable_budgets_api = false
+
+# Placeholder: twelve-digit AWS account ID is a mandatory real input.
+# account_id = "REPLACE-WITH-REAL-ACCOUNT-ID"
+
+# Placeholder: owner is a mandatory real input.
+# owner = "REPLACE-WITH-REAL-OWNER"
