@@ -15,9 +15,12 @@ applies to the FUTURE AWS environment roots.
 
 ## Current local procedure (LocalStack-only, accepted)
 
-Prerequisites: the existing local platform is up (`make core-up` or `make up`)
-so the `localstack` compose service is healthy on the `qt-data` Docker
-network, and Docker is running. No host Terraform/TFLint/Trivy binaries are
+Prerequisites: Docker is running and the `localstack` Compose service is
+healthy on the `qt-data` Docker network. For a fresh checkout, configure
+`local/.env`, then run `docker compose -p qt-data-platform --env-file local/.env
+-f local/compose.yaml up -d --wait localstack` before initializing Terraform.
+Run `make core-up` or `make up` after bootstrap, foundation, and data-platform
+are initialized and applied. No host Terraform/TFLint/Trivy binaries are
 required; the wrapper uses the pinned `hashicorp/terraform:1.16.1` image. No
 host AWS credentials are used, mounted, or probed.
 

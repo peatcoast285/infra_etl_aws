@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-10-04
 deciders: [platform-owner]
-related: [https://github.com/peatcoast285/poc_qt_spark/issues/14]
+related: [https://github.com/peatcoast285/etl_aws/issues/14]
 ---
 
 # 0012 — Accept the local EKS definition and namespace baseline

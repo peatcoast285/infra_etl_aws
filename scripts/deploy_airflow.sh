@@ -2,8 +2,8 @@
 set -eu
 
 test -f local/.env || { echo 'Create local/.env from local/.env.example first.' >&2; exit 1; }
-PIPELINE_DIR=${POC_AIRFLOW_DIR:-../poc_airflow}
-test -f "$PIPELINE_DIR/docker/Dockerfile" || { echo "Set POC_AIRFLOW_DIR to poc_airflow." >&2; exit 1; }
+PIPELINE_DIR=${POC_AIRFLOW_DIR:-../etl_aws}
+test -f "$PIPELINE_DIR/docker/Dockerfile" || { echo "Set POC_AIRFLOW_DIR to the etl_aws checkout." >&2; exit 1; }
 
 set -a
 . local/.env

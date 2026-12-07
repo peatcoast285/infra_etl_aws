@@ -4,7 +4,7 @@ status: accepted
 
 # Separate pipeline and infrastructure ownership
 
-The platform uses `poc_qt_spark` for pipeline behavior and `infra_qt` for
+The platform uses `etl_aws` for pipeline behavior and `infra_etl_aws` for
 environment configuration and operations. This keeps frequent DAG and Glue
 changes independent from infrastructure privileges and deployment state, while
 one explicit release record joins immutable pipeline artifacts to an

@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-10-03
 deciders: [platform-owner]
-related: [https://github.com/peatcoast285/poc_qt_spark/issues/12]
+related: [https://github.com/peatcoast285/etl_aws/issues/12]
 ---
 
 # 0010 — Accept the Terraform foundation root on LocalStack only

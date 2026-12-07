@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-09-24
 deciders: [platform owner]
-related: [https://github.com/peatcoast285/poc_qt_spark/issues/10]
+related: [https://github.com/peatcoast285/etl_aws/issues/10]
 ---
 
 # 0006 — Persist LocalStack state alongside the local catalog

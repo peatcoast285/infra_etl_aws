@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-10-03
 deciders: [platform-owner]
-related: [https://github.com/peatcoast285/poc_qt_spark/issues/11]
+related: [https://github.com/peatcoast285/etl_aws/issues/11]
 ---
 
 # 0009 — Accept the Terraform bootstrap on LocalStack only

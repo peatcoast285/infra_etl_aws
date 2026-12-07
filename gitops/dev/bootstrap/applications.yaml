@@ -13,7 +13,7 @@ spec:
         releaseName: airflow
         valueFiles:
           - $values/airflow/values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -32,7 +32,7 @@ metadata:
 spec:
   project: trino
   source:
-    repoURL: git://git-server/infra_qt
+    repoURL: git://git-server/infra_etl_aws
     targetRevision: dev
     path: gitops/dev/trino
   destination:
@@ -60,7 +60,7 @@ spec:
         releaseName: datahub-prerequisites
         valueFiles:
           - $values/gitops/dev/datahub/prerequisites-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -88,7 +88,7 @@ spec:
         releaseName: datahub
         valueFiles:
           - $values/gitops/dev/datahub/datahub-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -109,7 +109,7 @@ metadata:
 spec:
   project: datahub
   source:
-    repoURL: git://git-server/infra_qt
+    repoURL: git://git-server/infra_etl_aws
     targetRevision: dev
     path: gitops/dev/datahub-ingestion
   destination:
@@ -138,7 +138,7 @@ spec:
         releaseName: observability-data
         valueFiles:
           - $values/gitops/dev/monitoring/data-prometheus-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -169,7 +169,7 @@ spec:
         releaseName: observability-management
         valueFiles:
           - $values/gitops/dev/monitoring/management-prometheus-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -197,7 +197,7 @@ spec:
         releaseName: fluent-bit-data
         valueFiles:
           - $values/gitops/dev/monitoring/data-fluent-bit-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -223,7 +223,7 @@ spec:
         releaseName: fluent-bit-management
         valueFiles:
           - $values/gitops/dev/monitoring/management-fluent-bit-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -249,7 +249,7 @@ spec:
         releaseName: loki
         valueFiles:
           - $values/gitops/dev/monitoring/loki-values.yaml
-    - repoURL: git://git-server/infra_qt
+    - repoURL: git://git-server/infra_etl_aws
       targetRevision: dev
       ref: values
   destination:
@@ -268,7 +268,7 @@ metadata:
 spec:
   project: observability
   source:
-    repoURL: git://git-server/infra_qt
+    repoURL: git://git-server/infra_etl_aws
     targetRevision: dev
     path: gitops/dev/observability
   destination:
@@ -287,7 +287,7 @@ metadata:
 spec:
   project: observability
   source:
-    repoURL: git://git-server/infra_qt
+    repoURL: git://git-server/infra_etl_aws
     targetRevision: dev
     path: gitops/dev/observability-data
   destination:
@@ -312,7 +312,7 @@ metadata:
 spec:
   project: platform-baseline
   source:
-    repoURL: git://git-server/infra_qt
+    repoURL: git://git-server/infra_etl_aws
     targetRevision: dev
     path: gitops/dev/platform-baseline
   destination:

@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-09-21
 deciders: [platform owner]
-related: [https://github.com/peatcoast285/poc_qt_spark/issues/9]
+related: [https://github.com/peatcoast285/etl_aws/issues/9]
 ---
 
 # 0004 — Run local observability in both clusters

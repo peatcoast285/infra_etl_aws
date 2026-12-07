@@ -1,13 +1,31 @@
-# QT data platform — local operations
+# infra_etl_aws — infrastructure for the ETL lab
 
 This repository owns infrastructure, local startup, GitOps, monitoring, and
 operational runbooks. Pipeline DAGs, Python/Spark code, tests, and source
-fixtures live in the sibling `poc_airflow` checkout (GitHub `poc_qt_spark`).
+fixtures live in the sibling [etl_aws](https://github.com/peatcoast285/etl_aws) checkout.
 
 This guide covers the **local environment only**, not AWS. See the
 [platform contract](docs/platform-contract.md),
-[specification](../poc_airflow/docs/specs/qt-data-platform.md),
+[specification](https://github.com/peatcoast285/etl_aws/blob/main/docs/specs/qt-data-platform.md),
 [ADRs](docs/ADR/README.md), and [runbooks](docs/runbooks/).
+
+## Checkout layout
+
+Clone the two repositories side by side:
+
+```sh
+git clone https://github.com/peatcoast285/etl_aws.git
+git clone https://github.com/peatcoast285/infra_etl_aws.git
+cd infra_etl_aws
+git branch --track dev origin/dev
+```
+
+`main` is the published baseline; local Argo CD reads the committed local
+`dev` branch. Keep that branch available even when working on `main`.
+Existing checkouts can keep their directory names by setting
+`POC_AIRFLOW_DIR` to the pipeline checkout before startup. For an existing
+checkout, update the local deployment branch with `git switch dev` and
+`git pull --ff-only origin dev` before starting the full profile.
 
 ## Start, check, and stop
 
@@ -15,7 +33,7 @@ Run everything from this repository's root. Docker Desktop must be running
 with at least 16 GiB for the full profile. Host tools: Docker Compose, k3d,
 kubectl, Helm 3, Python 3, openssl, curl, nc, lsof. Airflow bootstrap uses
 `/opt/homebrew/opt/helm@3/bin/helm` unless `HELM` is set. Keep the pipeline
-checkout at `../poc_airflow` (or set `POC_AIRFLOW_DIR`).
+checkout at `../etl_aws` (or set the existing `POC_AIRFLOW_DIR` override).
 
 First setup: copy `local/.env.example` to `local/.env` **only if it does not
 exist**, then fill in:
@@ -27,6 +45,21 @@ exist**, then fill in:
 | `DATAHUB_SYSTEM_CLIENT_SECRET` | `openssl rand -base64 32`; internal DataHub secret, not a UI login. |
 
 Keep `local/.env`, generated credentials, and `local/.runtime/` out of Git.
+
+For a fresh environment, initialize and apply Terraform in the order
+bootstrap → foundation → data-platform, following the
+[bootstrap runbook](docs/runbooks/terraform-state-bootstrap.md) and
+[Terraform commands](#terraform-localstack-only) below. Start LocalStack
+first with:
+
+```sh
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml up -d --wait localstack
+```
+
+Once those roots are initialized, use `make core-up` for the smaller
+Airflow/Glue/Iceberg/Trino workflow or `make up` for the full profile.
+LocalStack Pro is required for the Glue/EKS emulation. Default UI accounts
+and emulator keys below are for this local lab; keep it on a trusted machine.
 
 | Command | Effect |
 |---|---|
@@ -175,7 +208,7 @@ kubectl --context k3d-qt-management -n argocd annotate application trino argocd.
 ```
 
 Argo reads **committed revisions of the local `dev` branch** through
-`git://git-server/infra_qt`; saving a file or committing to another
+`git://git-server/infra_etl_aws`; saving a file or committing to another
 branch changes nothing. Commit to `dev` to deploy (no GitHub push needed);
 auto-sync, self-heal, and prune are on, so ad hoc `kubectl edit` is reverted
 and removals in Git delete resources. Roll back by reverting the commit.
